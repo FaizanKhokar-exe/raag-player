@@ -106,11 +106,15 @@ export interface GetPlaylistResponse {
 }
 export interface AddToPlaylistRequest extends PlaylistRefRequest {
   readonly trackIds: readonly string[];
+  /** Add songs the playlist already holds again (the default is to skip them). */
+  readonly allowDuplicates?: boolean;
 }
 export interface AddToPlaylistResponse {
   readonly playlist: PlaylistDto;
   /** How many were added (unknown ids are skipped; the limit may cut the list short). */
   readonly added: number;
+  /** Songs that were not added because the playlist already holds them. */
+  readonly skippedTrackIds: readonly string[];
 }
 export interface RemoveFromPlaylistRequest extends PlaylistRefRequest {
   readonly entryIds: readonly string[];

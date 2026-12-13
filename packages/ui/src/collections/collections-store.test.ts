@@ -58,7 +58,7 @@ describe('collections store', () => {
       'playlists:create': () => ok({ playlist: list('p', 'Road trip') }),
       'playlists:list': () => ok({ playlists: [list('p', 'Road trip')] }),
       'playlists:rename': () => ok({ playlist: list('p', 'Better') }),
-      'playlists:addTracks': () => ok({ playlist: list('p', 'Better'), added: 2 }),
+      'playlists:addTracks': () => ok({ playlist: list('p', 'Better'), added: 2, skippedTrackIds: [] }),
       'playlists:delete': () => ok({ removed: true }),
     });
     const store = createCollectionsStore(bridge);
@@ -68,6 +68,27 @@ describe('collections store', () => {
     expect(await store.getState().addToPlaylist('p', ['a', 'b'])).toBe(true);
     expect(store.getState().notice?.text).toBe('Added 2 songs to "Better"');
     expect(await store.getState().deletePlaylist('p')).toBe(true);
+  });
+  it('a song already in the playlist is not doubled: the listener is asked, and "add again" sends allowDuplicates', async () => {
+    let allow: unknown;
+    const { bridge } = fakeBridge({
+      'playlists:addTracks': (r) => {
+        allow = (r as { allowDuplicates?: boolean }).allowDuplicates;
+        return allow === true ? ok({ playlist: list('p', 'Mix'), added: 1, skippedTrackIds: [] }) : ok({ playlist: list('p', 'Mix'), added: 0, skippedTrackIds: ['a'] });
+      },
+      'playlists:list': () => ok({ playlists: [list('p', 'Mix')] }),
+    });
+    const store = createCollectionsStore(bridge);
+    await store.getState().addToPlaylist('p', ['a'], 'Mix');
+    expect(allow).toBeUndefined();
+    expect(store.getState().duplicates).toEqual({ playlistId: 'p', playlistName: 'Mix', trackIds: ['a'] });
+    await store.getState().addDuplicatesAgain();
+    expect(allow).toBe(true);
+    expect(store.getState().duplicates).toBeUndefined();
+    expect(store.getState().notice?.text).toBe('Added 1 song to "Mix" again');
+    await store.getState().addToPlaylist('p', ['a'], 'Mix');
+    store.getState().dismissDuplicates();
+    expect(store.getState().duplicates).toBeUndefined();
   });
   it('a playlist load that is superseded does not overwrite the newer one', async () => {
     const resolvers: Array<() => void> = [];

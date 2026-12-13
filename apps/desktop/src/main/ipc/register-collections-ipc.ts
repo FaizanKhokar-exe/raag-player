@@ -87,8 +87,8 @@ export function registerCollectionsIpc(dependencies: CollectionsIpcDependencies)
   register('playlists:delete', validatePlaylistRef, (request) => ({ removed: collections.deletePlaylist(request.playlistId) }));
   register('playlists:get', validatePlaylistRef, (request) => toPlaylistDetailDto(collections.getPlaylist(request.playlistId)));
   register('playlists:addTracks', validateAddToPlaylist, (request) => {
-    const result = collections.addToPlaylist(request.playlistId, request.trackIds);
-    return { playlist: toPlaylistDto(result.playlist), added: result.added };
+    const result = collections.addToPlaylist(request.playlistId, request.trackIds, request.allowDuplicates === true);
+    return { playlist: toPlaylistDto(result.playlist), added: result.added, skippedTrackIds: result.skippedTrackIds };
   });
   register('playlists:removeEntries', validateRemoveFromPlaylist, (request) => toPlaylistDetailDto(collections.removeFromPlaylist(request.playlistId, request.entryIds)));
   register('playlists:moveEntry', validateMovePlaylistEntry, (request) => toPlaylistDetailDto(collections.movePlaylistEntry(request.playlistId, request.entryId, request.toIndex)));

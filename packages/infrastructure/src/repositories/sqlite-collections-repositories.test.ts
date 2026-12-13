@@ -192,9 +192,9 @@ describe('SqlitePlaylistRepository', () => {
     const ids = [addTrack(), addTrack(), addTrack()];
     const { id } = playlists.create('L', [ids[0]!, ids[1]!, ids[2]!]);
     expect(playlists.addTracks('nope', ids)).toEqual({ status: 'not-found' });
-    expect(playlists.addTracks(id, [crypto.randomUUID()])).toEqual({ status: 'added', added: 0 });
-    expect(playlists.addTracks(id, [ids[0]!, ids[1]!, ids[2]!])).toEqual({ status: 'added', added: 2 }); // 3 + 2 = limit 5
-    expect(playlists.addTracks(id, [ids[0]!])).toEqual({ status: 'limit-reached' });
+    expect(playlists.addTracks(id, [crypto.randomUUID()])).toEqual({ status: 'added', added: 0, skippedTrackIds: [] });
+    expect(playlists.addTracks(id, [ids[0]!, ids[1]!, ids[2]!], true)).toEqual({ status: 'added', added: 2, skippedTrackIds: [] }); // 3 + 2 = limit 5
+    expect(playlists.addTracks(id, [ids[0]!], true)).toEqual({ status: 'limit-reached' });
     expect(positions(id)).toEqual([0, 1, 2, 3, 4]);
   });
 
@@ -244,13 +244,24 @@ describe('SqlitePlaylistRepository', () => {
     expect(order(id)).toEqual([t[3], t[1], t[0], t[2]]);
   });
 
+  it('addTracks skips songs the playlist already holds (and repeats inside one request) unless asked to add them again', () => {
+    const [a, b, c] = [addTrack(), addTrack(), addTrack()] as [string, string, string];
+    const { id } = playlists.create('Dup', [a, b]);
+    expect(playlists.addTracks(id, [a, c, c, b])).toEqual({ status: 'added', added: 1, skippedTrackIds: [a, b] });
+    expect(order(id)).toEqual([a, b, c]);
+    expect(playlists.addTracks(id, [a, b])).toEqual({ status: 'added', added: 0, skippedTrackIds: [a, b] });
+    expect(playlists.addTracks(id, [a], true)).toEqual({ status: 'added', added: 1, skippedTrackIds: [] });
+    expect(order(id)).toEqual([a, b, c, a]);
+    expect(positions(id)).toEqual([0, 1, 2, 3]);
+  });
+
   it('a failing step rolls the whole change back', () => {
     const [a, b] = [addTrack(), addTrack()] as [string, string];
     const { id } = playlists.create('Tx', [a, b]);
     // Make the second entry insert fail: a duplicate entry id.
     let calls = 0;
     const failing = new SqlitePlaylistRepository(db, { now: () => clock++, newId: () => (calls++ === 0 ? 'fresh-1' : 'fresh-1'), limits: { maxPlaylists: 9, maxEntries: 50 } });
-    expect(() => failing.addTracks(id, [a, b])).toThrow();
+    expect(() => failing.addTracks(id, [a, b], true)).toThrow();
     expect(order(id)).toEqual([a, b]);
     expect(positions(id)).toEqual([0, 1]);
   });

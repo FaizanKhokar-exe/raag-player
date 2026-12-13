@@ -83,7 +83,7 @@ export interface CollectionsApplication {
   /** @throws CollectionsApplicationError `playlist-not-found` */
   getPlaylist(playlistId: string): PlaylistDetailView;
   /** @throws CollectionsApplicationError `playlist-not-found` | `limit-reached` (nothing could be added) */
-  addToPlaylist(playlistId: string, trackIds: readonly string[]): { readonly playlist: PlaylistView; readonly added: number };
+  addToPlaylist(playlistId: string, trackIds: readonly string[], allowDuplicates?: boolean): { readonly playlist: PlaylistView; readonly added: number; readonly skippedTrackIds: readonly string[] };
   /** @throws CollectionsApplicationError `playlist-not-found` */
   removeFromPlaylist(playlistId: string, entryIds: readonly string[]): PlaylistDetailView;
   /** @throws CollectionsApplicationError `playlist-not-found` */
@@ -218,13 +218,13 @@ export function createCollectionsApplication(dependencies: CollectionsApplicatio
 
     getPlaylist: detail,
 
-    addToPlaylist(playlistId, trackIds) {
-      const outcome = playlists.addTracks(playlistId, trackIds);
+    addToPlaylist(playlistId, trackIds, allowDuplicates = false) {
+      const outcome = playlists.addTracks(playlistId, trackIds, allowDuplicates);
       if (outcome.status === 'not-found') throw playlistMissing();
       if (outcome.status === 'limit-reached') {
         throw new CollectionsApplicationError('limit-reached', `A playlist can hold at most ${limits.maxEntries} tracks.`);
       }
-      return { playlist: view(playlistId), added: outcome.added };
+      return { playlist: view(playlistId), added: outcome.added, skippedTrackIds: outcome.skippedTrackIds };
     },
 
     removeFromPlaylist(playlistId, entryIds) {

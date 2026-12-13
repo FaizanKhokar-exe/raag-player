@@ -25,7 +25,7 @@ export interface PlaylistEntryRow {
 
 export type CreatePlaylistOutcome = { readonly status: 'created'; readonly added: number } | { readonly status: 'limit-reached' };
 export type AddEntriesOutcome =
-  | { readonly status: 'added'; readonly added: number }
+  | { readonly status: 'added'; readonly added: number; /** Tracks left out because the playlist already holds them. */ readonly skippedTrackIds: readonly string[] }
   | { readonly status: 'not-found' }
   | { readonly status: 'limit-reached' };
 
@@ -96,6 +96,7 @@ export class SqlitePlaylistRepository {
   private readonly selectEntries: Database.Statement<[string]>;
   private readonly countEntries: Database.Statement<[string]>;
   private readonly trackExists: Database.Statement<[string]>;
+  private readonly selectTrackIds: Database.Statement<[string]>;
   private readonly insertEntry: Database.Statement;
   private readonly selectEntryPositions: Database.Statement<[string]>;
   private readonly deleteEntry: Database.Statement<[string, string]>;
@@ -104,7 +105,7 @@ export class SqlitePlaylistRepository {
   private readonly selectEntryIdsInRange: Database.Statement<[string, number, number]>;
 
   private readonly createTx: Database.Transaction<(name: string, trackIds: readonly string[]) => { id: string; outcome: CreatePlaylistOutcome }>;
-  private readonly addTx: Database.Transaction<(playlistId: string, trackIds: readonly string[]) => AddEntriesOutcome>;
+  private readonly addTx: Database.Transaction<(playlistId: string, trackIds: readonly string[], allowDuplicates: boolean) => AddEntriesOutcome>;
   private readonly removeTx: Database.Transaction<(playlistId: string, entryIds: readonly string[]) => boolean>;
   private readonly moveTx: Database.Transaction<(playlistId: string, entryId: string, toIndex: number) => boolean>;
 
@@ -138,6 +139,7 @@ export class SqlitePlaylistRepository {
     this.selectEntries = db.prepare('SELECT entry_id, track_id FROM playlist_entries WHERE playlist_id = ? ORDER BY position');
     this.countEntries = db.prepare('SELECT COUNT(*) AS n FROM playlist_entries WHERE playlist_id = ?');
     this.trackExists = db.prepare('SELECT 1 FROM tracks WHERE id = ?');
+    this.selectTrackIds = db.prepare('SELECT DISTINCT track_id FROM playlist_entries WHERE playlist_id = ?');
     this.insertEntry = db.prepare('INSERT INTO playlist_entries (entry_id, playlist_id, track_id, position) VALUES (?, ?, ?, ?)');
     this.selectEntryPositions = db.prepare('SELECT entry_id, position FROM playlist_entries WHERE playlist_id = ? ORDER BY position');
     this.deleteEntry = db.prepare('DELETE FROM playlist_entries WHERE playlist_id = ? AND entry_id = ?');
@@ -151,15 +153,15 @@ export class SqlitePlaylistRepository {
       const id = this.newId();
       const at = this.time();
       this.insertPlaylist.run(id, name, at, at);
-      const outcome = this.appendEntries(id, trackIds);
+      const outcome = this.appendEntries(id, trackIds, true); // creating from a list (e.g. a saved queue) keeps it exactly as given
       return { id, outcome: { status: 'created', added: outcome.added } as const };
     });
-    this.addTx = db.transaction((playlistId, trackIds) => {
+    this.addTx = db.transaction((playlistId, trackIds, allowDuplicates) => {
       if (!this.playlistExists(playlistId)) return { status: 'not-found' } as const;
-      const result = this.appendEntries(playlistId, trackIds);
+      const result = this.appendEntries(playlistId, trackIds, allowDuplicates);
       if (result.limitHit && result.added === 0) return { status: 'limit-reached' } as const;
       if (result.added > 0) this.touch.run(this.time(), playlistId);
-      return { status: 'added', added: result.added } as const;
+      return { status: 'added', added: result.added, skippedTrackIds: result.skipped } as const;
     });
     this.removeTx = db.transaction((playlistId, entryIds) => {
       if (!this.playlistExists(playlistId)) return false;
@@ -205,13 +207,28 @@ export class SqlitePlaylistRepository {
     return this.selectSummary.get(playlistId) !== undefined;
   }
 
-  /** Appends tracks (unknown ones skipped) up to the entry limit. `limitHit`: at least one known track did not fit. */
-  private appendEntries(playlistId: string, trackIds: readonly string[]): { added: number; limitHit: boolean } {
+  /**
+   * Appends tracks (unknown ones skipped) up to the entry limit. `limitHit`: at least one known track did not fit.
+   * Unless `allowDuplicates`, a track the playlist already holds (or that appears twice in `trackIds`) is left out
+   * and reported in `skipped`, so adding the same song again by accident does nothing.
+   */
+  private appendEntries(playlistId: string, trackIds: readonly string[], allowDuplicates: boolean): { added: number; limitHit: boolean; skipped: string[] } {
     let count = (this.countEntries.get(playlistId) as { n: number }).n;
     let added = 0;
     let limitHit = false;
+    const skipped: string[] = [];
+    const before = allowDuplicates ? new Set<string>() : new Set((this.selectTrackIds.all(playlistId) as { track_id: string }[]).map((row) => row.track_id));
+    const present = new Set(before);
     for (const trackId of trackIds) {
       if (this.trackExists.get(trackId) === undefined) continue;
+      if (!allowDuplicates) {
+        if (present.has(trackId)) {
+          // Held before this call: reported, so the listener can choose to add it again. A repeat inside the request is just dropped.
+          if (before.has(trackId) && !skipped.includes(trackId)) skipped.push(trackId);
+          continue;
+        }
+        present.add(trackId);
+      }
       if (count >= this.limits.maxEntries) {
         limitHit = true;
         break;
@@ -220,7 +237,7 @@ export class SqlitePlaylistRepository {
       count += 1;
       added += 1;
     }
-    return { added, limitHit };
+    return { added, limitHit, skipped };
   }
 
   /** Makes positions gap-free again from `from` on (after rows before the end were deleted). */
@@ -283,9 +300,9 @@ export class SqlitePlaylistRepository {
     return this.deletePlaylist.run(playlistId).changes > 0;
   }
 
-  /** Appends tracks at the end; unknown ids are skipped, duplicates are kept. */
-  addTracks(playlistId: string, trackIds: readonly string[]): AddEntriesOutcome {
-    return this.addTx(playlistId, trackIds);
+  /** Appends tracks at the end; unknown ids are skipped. Tracks already in the playlist are skipped too unless `allowDuplicates`. */
+  addTracks(playlistId: string, trackIds: readonly string[], allowDuplicates = false): AddEntriesOutcome {
+    return this.addTx(playlistId, trackIds, allowDuplicates);
   }
 
   /** Removes entries by id (unknown ids ignored) and closes the gaps. `false` when there is no such playlist. */

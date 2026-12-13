@@ -7,7 +7,7 @@ left off).
 
 Everything stays on your machine. See [Privacy and data](#privacy-and-data).
 
-> **Release status (read this first).** Version 0.26.0 (Equalizer + 8D audio on top of the RAAG rebrand) is a **release candidate**. It has been
+> **Release status (read this first).** Version 0.27.0 (playlist and lyrics fixes, script fonts, smoother motion) is a **release candidate**. It has been
 > built into a Windows installer and exercised in a Linux test environment (see
 > [Release status in detail](#release-status-in-detail)), but it has **not yet been installed and run
 > on a real Windows machine**, and the installer is **unsigned**. Expect a Windows security warning

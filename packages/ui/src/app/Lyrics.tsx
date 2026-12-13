@@ -7,6 +7,7 @@ import { usePlaybackPositionSelector, usePlaybackStore } from '../playback/Playb
 import { Icon } from '../theme/Icon.js';
 import { usePrefs, useServices } from './services.js';
 import { isRtlText } from './rtl.js';
+import { langOf, scriptOf } from './scripts.js';
 import { applyLyricsCase } from './lyrics-case.js';
 import type { SungLines } from '../prefs/prefs-store.js';
 
@@ -24,8 +25,9 @@ const Line = memo(function Line({ line, index, distance, active, depthBlur, sing
   const step = Math.min(Math.abs(distance), OPACITY.length - 1);
   // Lines already sung: dim (normal), fade away over two lines, or vanish. While the listener scrolls by hand (`reveal`) everything shows.
   const rtl = isRtlText(line.text);
+  const script = scriptOf(line.text);
   const textCase = usePrefs((s) => s.lyricsCase);
-  const shownText = rtl ? line.text : applyLyricsCase(line.text, textCase);
+  const shownText = script === 'latin' || script === 'cyrillic' || script === 'greek' ? applyLyricsCase(line.text, textCase) : line.text;
   const gone = !reveal && distance < 0 && (sung === 'hide' || (sung === 'fade' && distance < -2));
   const fading = !reveal && distance < 0 && sung === 'fade' && distance >= -2;
   return (
@@ -36,22 +38,25 @@ const Line = memo(function Line({ line, index, distance, active, depthBlur, sing
       data-index={index}
       data-active={active ? 'true' : 'false'}
       data-state={active ? 'current' : distance < 0 ? 'past' : 'future'}
+      data-near={Math.abs(distance) <= 4 ? 'true' : undefined}
       data-time-ms={line.timeMs}
       data-sing-ms={Math.round(singMs)}
       aria-current={active ? 'true' : undefined}
       data-gone={gone ? 'true' : undefined}
       dir={rtl ? 'rtl' : 'ltr'}
       data-rtl={rtl ? 'true' : undefined}
+      data-script={script === 'latin' ? undefined : script}
       tabIndex={gone ? -1 : undefined}
       title="Play from here"
       onClick={() => onSeek(line)}
       style={{
         ['--lyric-opacity' as string]: active ? 1 : gone ? 0 : fading ? (distance === -1 ? 0.2 : 0.07) : OPACITY[step],
-        ['--lyric-blur' as string]: `${active || !depthBlur ? 0 : BLUR[step]}px`,
+        // Blur is costly on hundreds of lines: only the lines near the sung one are blurred (the far ones are faint and masked anyway).
+        ['--lyric-blur' as string]: `${active || !depthBlur || Math.abs(distance) > 4 ? 0 : BLUR[step]}px`,
         ['--lyric-scale' as string]: active ? 1 : 0.96,
       }}
     >
-      {line.text === '' ? <span aria-label="Instrumental break">♪ ♪ ♪</span> : <span className={active ? 'nx-lyric-fill nx-text' : 'nx-text'} dir="auto" lang={rtl ? 'ur' : undefined}>{shownText}</span>}
+      {line.text === '' ? <span aria-label="Instrumental break">♪ ♪ ♪</span> : <span className={active ? 'nx-lyric-fill nx-text' : 'nx-text'} dir="auto" lang={langOf(script)}>{shownText}</span>}
     </button>
   );
 });
@@ -76,6 +81,7 @@ export function Lyrics() {
   const align = usePrefs((s) => s.lyricsAlign);
   const textCase = usePrefs((s) => s.lyricsCase);
   const font = usePrefs((s) => s.lyricsFont);
+  const urdu = usePrefs((s) => s.urduStyle);
   const speed = usePrefs((s) => s.speed);
   const lines = lyrics.lines;
   const storeIndex = usePlaybackPositionSelector((positionMs) => activeLyricIndex(lines, positionMs) ?? -1);
@@ -90,7 +96,7 @@ export function Lyrics() {
   // --- Following the sung line -------------------------------------------------------------------------------------------
   // The list glides to each new line with its own easing (the browser's built-in smooth scroll restarts, and stutters, every time
   // a new line arrives while the last glide is still running). It stops the moment the listener takes over.
-  const glide = useRef<{ frame: number; target: number }>({ frame: 0, target: 0 });
+  const glide = useRef<{ frame: number; target: number; container: HTMLElement | null }>({ frame: 0, target: 0, container: null });
   const stopGlide = useCallback(() => {
     cancelAnimationFrame(glide.current.frame);
     glide.current.frame = 0;
@@ -100,6 +106,10 @@ export function Lyrics() {
     if (container === null) return;
     const target = Math.max(0, Math.min(wanted, container.scrollHeight - container.clientHeight));
     glide.current.target = target;
+    // A glide started on a list that has since been replaced (lyrics were added, the song changed) must not keep "running" on the old
+    // element and block this one: that left new lyrics sitting out of view until the listener scrolled away and back.
+    if (glide.current.frame !== 0 && glide.current.container !== container) stopGlide();
+    glide.current.container = container;
     if (instant || document.documentElement.dataset['reduceMotion'] === 'true') {
       stopGlide();
       container.scrollTop = target;
@@ -110,6 +120,10 @@ export function Lyrics() {
     const step = (now: number): void => {
       const dt = Math.min(64, now - last);
       last = now;
+      if (scroller.current !== container) {
+        glide.current.frame = 0;
+        return;
+      }
       const diff = glide.current.target - container.scrollTop;
       if (Math.abs(diff) < 1.2) {
         container.scrollTop = glide.current.target;
@@ -140,9 +154,21 @@ export function Lyrics() {
     if (top !== undefined) scrollToTop(top, instant);
   }, [rowTop, scrollToTop]);
 
+  // Follow the sung line. Before the first line (a song that has just started or just repeated, or a seek to the start) the list goes back
+  // to the top: it used to stay where the last play ended until the first word was sung. A new list (other song, lyrics just added) is
+  // placed instantly rather than gliding in from the top.
+  const placed = useRef<{ lines: readonly LyricLineDto[]; track: string | undefined } | undefined>(undefined);
   useEffect(() => {
-    if (!detached) centre(activeIndex, activeIndex <= 0);
-  }, [activeIndex, detached, trackId, lines, centre]);
+    if (detached) return;
+    const fresh = placed.current === undefined || placed.current.lines !== lines || placed.current.track !== trackId;
+    placed.current = { lines, track: trackId };
+    if (activeIndex < 0) {
+      const container = scroller.current;
+      if (container !== null) scrollToTop(0, fresh || container.scrollTop > container.clientHeight * 3);
+      return;
+    }
+    centre(activeIndex, fresh || activeIndex === 0);
+  }, [activeIndex, detached, trackId, lines, centre, scrollToTop]);
 
   // "Jump to now" is shown exactly while the sung line is out of the comfortable middle of the view, and says which way it is.
   const measure = useCallback(() => {
@@ -163,6 +189,7 @@ export function Lyrics() {
 
   // The ticker: runs while music plays or the thumb is dragged (and once on every position report otherwise).
   const detachedRef = useRef(false);
+  const rejoinRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     detachedRef.current = detached;
   }, [detached]);
@@ -173,10 +200,14 @@ export function Lyrics() {
     const last = lines[lines.length - 1];
     const finishedAfterMs = last === undefined ? Infinity : last.timeMs + singDurationMs(last.text, 6_000) + 1_800;
     let frame = 0;
+    let lastNow = base.positionMs;
     const tick = (): void => {
       frame = 0;
       const isPlaying = playback.getState().engine.playing;
       const now = scrubMs ?? (isPlaying ? base.positionMs + (performance.now() - base.at) * speed : base.positionMs);
+      // The same song started over (repeat): follow it again from the top, even if the listener had scrolled away.
+      if (scrubMs === undefined && now + 2_000 < lastNow && detachedRef.current) rejoinRef.current();
+      lastNow = now;
       const index = activeLyricIndex(lines, now) ?? -1;
       setLive((previous) => (previous !== undefined && previous.index === index && previous.track === trackId ? previous : { track: trackId, index }));
       setEnded(now >= finishedAfterMs);
@@ -250,6 +281,9 @@ export function Lyrics() {
     [],
   );
 
+  useEffect(() => {
+    rejoinRef.current = rejoin;
+  }, [rejoin]);
   const onSeek = useCallback((line: LyricLineDto) => { rejoin(); seekMs(lyricSeekMs(line)); }, [seekMs, rejoin]);
   const create = (
     <button type="button" className="nx-btn nx-lyrics-action" disabled={action.busy} data-testid="create-lyrics" onClick={() => studio.getState().openStudio()}>
@@ -282,7 +316,7 @@ export function Lyrics() {
 
   const found = lyrics.status === 'ready' && lyrics.availability === 'found';
   return (
-    <section className="nx-np-right" aria-label="Lyrics" data-testid="lyrics-panel" data-anim={animation} data-align={align} data-case={textCase} data-font={font} data-playing={playing ? 'true' : 'false'} data-status={lyrics.status === 'ready' ? (lyrics.availability ?? 'ready') : lyrics.status}>
+    <section className="nx-np-right" aria-label="Lyrics" data-testid="lyrics-panel" data-anim={animation} data-align={align} data-case={textCase} data-font={font} data-urdu={urdu} data-playing={playing ? 'true' : 'false'} data-status={lyrics.status === 'ready' ? (lyrics.availability ?? 'ready') : lyrics.status}>
       {body}
       {found && (
         <button type="button" className="nx-btn nx-lyrics-jump" data-show={detached && away !== undefined ? 'true' : 'false'} data-away={shownAway} tabIndex={detached && away !== undefined ? 0 : -1} aria-hidden={detached && away !== undefined ? undefined : true} data-testid="lyrics-jump" onClick={() => { rejoin(); centre(activeIndex, false); }}>

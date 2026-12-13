@@ -180,12 +180,32 @@ function NameDialog({ title, label, initial, confirmLabel, onSubmit, onClose }: 
   );
 }
 
+/** Shown when a song is already in the playlist it was just added to: skip (the default) or add it again on purpose. */
+function DuplicatesDialog() {
+  const { collections } = useServices();
+  const pending = useCollections((s) => s.duplicates);
+  if (pending === undefined) return null;
+  const count = pending.trackIds.length;
+  const close = (): void => collections.getState().dismissDuplicates();
+  return (
+    <Dialog title="Already in this playlist" onClose={close} label="Already in this playlist">
+      <p className="nx-muted" style={{ margin: 0 }} data-testid="duplicates-text">
+        {count === 1 ? 'This song is' : `${count} of these songs are`} already in "{pending.playlistName}". It was not added again.
+      </p>
+      <div className="nx-modal-actions">
+        <button type="button" className="nx-btn nx-btn--ghost" data-testid="duplicates-skip" autoFocus onClick={close}>Keep as is</button>
+        <button type="button" className="nx-btn nx-btn--primary" data-testid="duplicates-add" onClick={() => void collections.getState().addDuplicatesAgain()}>Add again anyway</button>
+      </div>
+    </Dialog>
+  );
+}
+
 export function ModalLayer() {
   const modal = useUi((s) => s.modal);
   const { ui, collections } = useServices();
   const playlists = useCollections((s) => s.playlists.items);
   const close = useCallback(() => ui.getState().closeModal(), [ui]);
-  if (modal === undefined) return null;
+  if (modal === undefined) return <DuplicatesDialog />;
 
   if (modal.kind === 'create-playlist') {
     return (

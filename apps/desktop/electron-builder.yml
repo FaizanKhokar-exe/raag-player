@@ -102,5 +102,5 @@ nsis:
 publish:
   provider: github
   owner: FaizanKhokar-exe
-  repo: nova-player
+  repo: raag-player
   releaseType: release

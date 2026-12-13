@@ -104,8 +104,13 @@ export function validateRenamePlaylist(raw: unknown): RenamePlaylistRequest {
 
 export function validateAddToPlaylist(raw: unknown): AddToPlaylistRequest {
   const record = objectOf(raw, 'a "playlistId" and "trackIds"');
-  rejectUnknownKeys(record, ['playlistId', 'trackIds']);
-  return { playlistId: idField(record, 'playlistId'), trackIds: trackIdList(record, 'trackIds') };
+  rejectUnknownKeys(record, ['playlistId', 'trackIds', 'allowDuplicates']);
+  if (record.allowDuplicates !== undefined && typeof record.allowDuplicates !== 'boolean') throw new InvalidRequestError('"allowDuplicates" must be true or false.');
+  return {
+    playlistId: idField(record, 'playlistId'),
+    trackIds: trackIdList(record, 'trackIds'),
+    ...(record.allowDuplicates === true && { allowDuplicates: true }),
+  };
 }
 
 export function validateRemoveFromPlaylist(raw: unknown): RemoveFromPlaylistRequest {

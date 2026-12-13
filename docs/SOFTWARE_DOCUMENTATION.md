@@ -1,6 +1,6 @@
 # RAAG Player — Software Documentation
 
-Version 0.26.0 · for the owner / future contributors · written so we can sit down and decide **what to build next**.
+Version 0.27.0 · for the owner / future contributors · written so we can sit down and decide **what to build next**.
 
 > Honesty box: the app has been built and tested on **Linux (automated tests, a virtual display, synthetic audio)**. It has **not been run on a real Windows machine by a person**, the installer is **unsigned**, and **timing/beat quality on real music has never been measured** — only on synthetic signals. Sections marked ⚠ say where that matters.
 
@@ -127,6 +127,7 @@ Local only. Network: (1) lyrics search to `lrclib.net` (host-pinned, HTTPS, no r
 
 ## 11. Version history (short)
 
+0.27.0 Fixes: a song already in a playlist is not added twice by accident (asks "Add again anyway"); lyrics go back to the top when a song repeats and show at once when added later (stale scroll-glide bug); a typeface per script (Urdu Nastaliq/Naskh, Indic, CJK, Thai...); lighter lyric rendering; list/grid/press animations.
 0.26.0 Equalizer + 8D: live frequency-response curve, 7 more presets, your own saved presets (up to 12), headroom note; 8D audio (HRTF panner orbiting the head, speed/width/room/direction, realtime, no file touched) in Settings > Playback and the player-bar popover tab.
 0.25.0 Rename + redesign: everything inside is RAAG now (`@raag/*`, `raag-media`, `raag.db`, `raag.*` keys, `RAAG Player.exe`, profile folder `RAAG Player`); an old `Nova Player` profile is copied once (nothing deleted) and `nova.db` renamed; app id `com.novaplayer.desktop` kept so updates replace the old install. New Home (spotlight, quick tiles), Songs banner, tonal dynamic theming (`--accent-tint/-shade/-text`), sidebar footer back to its original look.
 

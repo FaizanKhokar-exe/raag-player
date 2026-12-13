@@ -886,6 +886,68 @@ test('equalizer draws a live curve, keeps your own presets; 8D audio switches an
   await app.close();
 });
 
+test('a song already in a playlist is not added twice by accident; "Add again anyway" does it on purpose', async () => {
+  const { app, window } = await openApp();
+  await rowFor(window, 'Charlie').click({ button: 'right' });
+  await window.getByTestId('context-menu').getByRole('menuitem', { name: /playlist/i }).first().click();
+  const menu = window.getByTestId('context-menu');
+  if (await menu.isVisible()) await menu.getByRole('menuitem', { name: /new playlist/i }).click();
+  await window.getByTestId('dialog').getByRole('textbox').fill('Once only');
+  await window.getByTestId('dialog').getByRole('button', { name: /create/i }).click();
+
+  const addCharlie = async (): Promise<void> => {
+    await rowFor(window, 'Charlie').click({ button: 'right' });
+    await window.getByTestId('context-menu').getByRole('menuitem', { name: /playlist/i }).first().click();
+    await window.getByTestId('context-menu').getByRole('menuitem', { name: 'Once only' }).click();
+  };
+  await addCharlie();
+  await expect(window.getByTestId('duplicates-text')).toContainText('already in "Once only"');
+  await window.getByTestId('duplicates-skip').click();
+  await expect(window.getByTestId('duplicates-text')).toHaveCount(0);
+  await window.getByTestId('nav-playlists').click();
+  await window.getByText('Once only').first().click();
+  await expect(window.getByTestId('track-row')).toHaveCount(1);
+
+  await window.getByTestId('nav-songs').click();
+  await addCharlie();
+  await window.getByTestId('duplicates-add').click();
+  await window.getByTestId('nav-playlists').click();
+  await window.getByText('Once only').first().click();
+  await expect(window.getByTestId('track-row')).toHaveCount(2);
+  await app.close();
+});
+
+test('lyrics: a song that starts over (repeat) goes back to the top at once; lyrics added later appear in view without scrolling away and back', async () => {
+  const lrc = ['[00:04.00]first line of the song'].concat(Array.from({ length: 18 }, (_, i) => `[00:${String(5 + i).padStart(2, '0')}.00]line number ${i + 2} sung here`)).join('\n');
+  const { app, window } = await openApp();
+  await playRow(window, 'Alpha');
+  await waitPlaying(window);
+  await window.getByTestId('player-lyrics').click();
+  await expect(window.getByTestId('lyrics-none')).toBeVisible({ timeout: 15_000 });
+  // Lyrics are added while the song is playing and the lyrics page is open.
+  const mine = path.join(box.sandbox, 'late.lrc');
+  fs.writeFileSync(mine, lrc);
+  await window.evaluate(() => { (document.getElementById('raag-audio') as HTMLAudioElement).currentTime = 14; });
+  await pickFolders(app, mine);
+  await window.getByTestId('attach-lyrics').click();
+  await expect(window.getByTestId('lyric-line').first()).toBeAttached({ timeout: 10_000 });
+  const inView = async (selector: string): Promise<boolean> => window.evaluate((sel) => {
+    const list = document.querySelector('[data-testid="lyrics-list"]') as HTMLElement | null;
+    const row = document.querySelector(sel) as HTMLElement | null;
+    if (list === null || row === null) return false;
+    const a = list.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    return b.top >= a.top && b.bottom <= a.bottom;
+  }, selector);
+  await expect.poll(() => inView('[data-testid="lyric-line"][data-active="true"]'), { timeout: 8_000 }).toBe(true);
+
+  // The same song starts over: before the first line is sung the list is already back at the top.
+  await window.evaluate(() => { (document.getElementById('raag-audio') as HTMLAudioElement).currentTime = 0.2; });
+  await expect.poll(() => window.getByTestId('lyrics-list').evaluate((el) => (el as HTMLElement).scrollTop), { timeout: 8_000 }).toBeLessThan(40);
+  await expect.poll(() => inView('[data-testid="lyric-line"][data-index="0"]'), { timeout: 8_000 }).toBe(true);
+  await app.close();
+});
+
 test('settings: the Updates section shows the version; a development run reports that updates need the installed app', async () => {
   const { app, window } = await openApp();
   await window.getByTestId('nav-settings').click();

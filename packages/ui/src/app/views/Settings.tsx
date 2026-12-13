@@ -8,7 +8,7 @@ import { EqualizerPanel } from '../EqualizerPanel.js';
 import { SpatialPanel } from '../SpatialPanel.js';
 import { baseName, formatBytes, plural } from '../../library/format.js';
 import { useLibraryStore } from '../../library/LibraryStoreProvider.js';
-import { BEAT_OFFSET_RANGE, SPEEDS, WALLPAPER_BLUR_RANGE, WALLPAPER_DIM_RANGE, type PerformanceMode, type VisualizerStyle, type LyricsAnimation, type SungLines, type LyricsAlign, type LyricsCase, type LyricsFont, type ParticleLevel } from '../../prefs/prefs-store.js';
+import { BEAT_OFFSET_RANGE, SPEEDS, WALLPAPER_BLUR_RANGE, WALLPAPER_DIM_RANGE, type PerformanceMode, type VisualizerStyle, type LyricsAnimation, type SungLines, type LyricsAlign, type LyricsCase, type LyricsFont, type UrduStyle, type ParticleLevel } from '../../prefs/prefs-store.js';
 import { Icon, type IconName } from '../../theme/Icon.js';
 import { LYRICS_SIZE_RANGE, SWATCHES } from '../../theme/theme-store.js';
 import type { MoodMode } from '../../theme/mood.js';
@@ -315,6 +315,7 @@ export function SettingsView() {
           <Chips<LyricsCase> label="Letter case" value={p.lyricsCase} onChange={(v) => prefs.getState().setLyricsCase(v)} options={[{ id: 'normal', label: 'Normal' }, { id: 'upper', label: 'CAPS' }, { id: 'lower', label: 'small' }, { id: 'small-caps', label: 'Small caps' }, { id: 'capitalize', label: 'Title Case' }]} />
         </Setting>
         <Setting title="Lyrics font"><Chips<LyricsFont> label="Lyrics font" value={p.lyricsFont} onChange={(v) => prefs.getState().setLyricsFont(v)} options={[{ id: 'default', label: 'Default' }, { id: 'serif', label: 'Serif' }, { id: 'rounded', label: 'Rounded' }, { id: 'mono', label: 'Mono' }]} /></Setting>
+        <Setting title="Urdu / Arabic style" hint="Lines in Urdu, Arabic or Persian, and Hindi, Tamil, Korean, Chinese and others, always get a typeface made for their script. Here you pick how Urdu looks."><Chips<UrduStyle> label="Urdu style" value={p.urduStyle} onChange={(v) => prefs.getState().setUrduStyle(v)} options={[{ id: 'nastaliq', label: 'Nastaliq' }, { id: 'naskh', label: 'Naskh' }]} /></Setting>
       </section>
       </>
     ) },

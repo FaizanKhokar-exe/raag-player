@@ -17,6 +17,8 @@ export interface CollectionsState {
   readonly playlists: { readonly status: Load; readonly items: readonly PlaylistDto[] };
   readonly playlist: { readonly status: Load; readonly playlistId: string | undefined; readonly playlist: PlaylistDto | undefined; readonly entries: readonly PlaylistEntryDto[] };
   /** One-line confirmation or problem for a toast. */
+  /** Songs a playlist already holds, waiting for the listener to say whether to add them again. */
+  readonly duplicates: { readonly playlistId: string; readonly playlistName: string; readonly trackIds: readonly string[] } | undefined;
   readonly notice: { readonly text: string; readonly tone: 'ok' | 'error'; readonly id: number } | undefined;
 
   /** Loads the favourite ids and the playlist list (cheap; the heart state and the sidebar need them everywhere). */
@@ -33,6 +35,9 @@ export interface CollectionsState {
   loadPlaylist(playlistId: string): Promise<void>;
   removeEntries(playlistId: string, entryIds: readonly string[]): Promise<void>;
   moveEntry(playlistId: string, entryId: string, toIndex: number): Promise<void>;
+  /** Adds the songs in `duplicates` again (the listener confirmed) and clears the prompt. */
+  addDuplicatesAgain(): Promise<void>;
+  dismissDuplicates(): void;
   dismissNotice(): void;
 }
 export type CollectionsStoreApi = StoreApi<CollectionsState>;
@@ -60,6 +65,7 @@ export function createCollectionsStore(bridge: RaagBridge): CollectionsStoreApi 
       playlists: { status: 'idle', items: [] },
       playlist: { status: 'idle', playlistId: undefined, playlist: undefined, entries: [] },
       notice: undefined,
+      duplicates: undefined,
 
       connect() {
         if (connected) return;
@@ -157,10 +163,32 @@ export function createCollectionsStore(bridge: RaagBridge): CollectionsStoreApi 
           return false;
         }
         const where = playlistName ?? result.value.playlist.name;
-        say(result.value.added === 0 ? `Nothing new to add to "${where}"` : `Added ${result.value.added} ${result.value.added === 1 ? 'song' : 'songs'} to "${where}"`);
+        const skipped = result.value.skippedTrackIds;
+        if (skipped.length > 0) {
+          // Already in the playlist: nothing was doubled by accident. The listener decides whether they really want it twice.
+          set({ duplicates: { playlistId, playlistName: where, trackIds: skipped } });
+          if (result.value.added > 0) say(`Added ${result.value.added} ${result.value.added === 1 ? 'song' : 'songs'} to "${where}"`);
+        } else {
+          say(result.value.added === 0 ? `Nothing new to add to "${where}"` : `Added ${result.value.added} ${result.value.added === 1 ? 'song' : 'songs'} to "${where}"`);
+        }
         void get().loadPlaylists();
         if (get().playlist.playlistId === playlistId) void get().loadPlaylist(playlistId);
         return true;
+      },
+
+      async addDuplicatesAgain() {
+        const pending = get().duplicates;
+        if (pending === undefined) return;
+        set({ duplicates: undefined });
+        const result = await call('playlists:addTracks', { playlistId: pending.playlistId, trackIds: pending.trackIds, allowDuplicates: true });
+        if (!result.ok) return say(result.error.message, 'error');
+        say(`Added ${result.value.added} ${result.value.added === 1 ? 'song' : 'songs'} to "${pending.playlistName}" again`);
+        void get().loadPlaylists();
+        if (get().playlist.playlistId === pending.playlistId) void get().loadPlaylist(pending.playlistId);
+      },
+
+      dismissDuplicates() {
+        set({ duplicates: undefined });
       },
 
       async loadPlaylist(playlistId) {

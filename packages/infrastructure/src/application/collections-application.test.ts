@@ -130,8 +130,9 @@ describe('playlists', () => {
   it('addToPlaylist counts what was added, cuts at the limit, and errors when nothing fits', () => {
     const [a, b, c] = [add(), add(), add()] as [string, string, string];
     const { id } = app.createPlaylist('L', [a, b, c]);
-    expect(app.addToPlaylist(id, [a, crypto.randomUUID(), b])).toMatchObject({ added: 1 });
-    expect(code(() => app.addToPlaylist(id, [a]))).toBe('limit-reached');
+    expect(app.addToPlaylist(id, [a, crypto.randomUUID(), b])).toMatchObject({ added: 0, skippedTrackIds: [a, b] });
+    expect(app.addToPlaylist(id, [a, crypto.randomUUID(), b], true)).toMatchObject({ added: 1 });
+    expect(code(() => app.addToPlaylist(id, [a], true))).toBe('limit-reached');
     expect(code(() => app.addToPlaylist('nope', [a]))).toBe('playlist-not-found');
     expect(app.getPlaylist(id).playlist.trackCount).toBe(4);
   });

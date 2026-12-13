@@ -20,6 +20,8 @@ export type SungLines = 'dim' | 'fade' | 'hide';
 export type LyricsAlign = 'left' | 'center';
 export type LyricsCase = 'normal' | 'upper' | 'lower' | 'small-caps' | 'capitalize';
 export type LyricsFont = 'default' | 'serif' | 'rounded' | 'mono';
+/** The look of Urdu / Arabic-script lyrics: flowing Nastaliq (the way Urdu is usually written) or plain, upright Naskh. */
+export type UrduStyle = 'nastaliq' | 'naskh';
 export const BEAT_OFFSET_RANGE = { min: -150, max: 300 } as const;
 export const TRACK_FADE_SECONDS = [0, 2, 4, 6] as const;
 /** Action id -> key name (as in KeyboardEvent.key) the listener assigned to it; absent = the built-in key. */
@@ -64,6 +66,7 @@ export interface Prefs {
   readonly lyricsAlign: LyricsAlign;
   readonly lyricsCase: LyricsCase;
   readonly lyricsFont: LyricsFont;
+  readonly urduStyle: UrduStyle;
   /** How strongly the beat moves the visuals (cover pulse, backdrop glow, particles). */
   /** Lyrics Mode particles (the only beat-reactive visual): on/off, intensity, beat reaction 0..100, density, glow 0..100. */
   readonly lyricsParticles: boolean;
@@ -106,6 +109,7 @@ export interface PrefsActions {
   setLyricsAlign(value: LyricsAlign): void;
   setLyricsCase(value: LyricsCase): void;
   setLyricsFont(value: LyricsFont): void;
+  setUrduStyle(value: UrduStyle): void;
   setLyricsParticles(value: boolean): void;
   setLyricsParticleIntensity(value: ParticleLevel): void;
   setLyricsBeatStrength(value: number): void;
@@ -143,6 +147,7 @@ export const DEFAULT_PREFS: Prefs = {
   lyricsAlign: 'left',
   lyricsCase: 'normal',
   lyricsFont: 'default',
+  urduStyle: 'nastaliq',
   lyricsParticles: true,
   lyricsParticleIntensity: 'medium',
   lyricsBeatStrength: 60,
@@ -225,6 +230,7 @@ function sanitize(raw: unknown): Prefs {
     lyricsAlign: oneOf(p.lyricsAlign, ['left', 'center'], DEFAULT_PREFS.lyricsAlign),
     lyricsCase: oneOf(p.lyricsCase, ['normal', 'upper', 'lower', 'small-caps', 'capitalize'], DEFAULT_PREFS.lyricsCase),
     lyricsFont: oneOf(p.lyricsFont, ['default', 'serif', 'rounded', 'mono'], DEFAULT_PREFS.lyricsFont),
+    urduStyle: oneOf(p.urduStyle, ['nastaliq', 'naskh'], DEFAULT_PREFS.urduStyle),
     // A saved v0.18 "Still" backdrop becomes particles off.
     lyricsParticles: typeof p.lyricsParticles === 'boolean' ? p.lyricsParticles : p.lyricsBackdrop !== 'plain',
     lyricsParticleIntensity: oneOf(p.lyricsParticleIntensity, ['low', 'medium', 'high'], DEFAULT_PREFS.lyricsParticleIntensity),
@@ -287,6 +293,7 @@ export function createPrefsStore(storage: StorageLike | undefined = defaultStora
     setLyricsAlign: (lyricsAlign) => set({ lyricsAlign }),
     setLyricsCase: (lyricsCase) => set({ lyricsCase }),
     setLyricsFont: (lyricsFont) => set({ lyricsFont }),
+    setUrduStyle: (urduStyle) => set({ urduStyle }),
     setLyricsParticles: (lyricsParticles) => set({ lyricsParticles }),
     setLyricsParticleIntensity: (lyricsParticleIntensity) => set({ lyricsParticleIntensity }),
     setLyricsBeatStrength: (value) => set({ lyricsBeatStrength: clamp(Math.round(Number.isFinite(value) ? value : 0), 0, 100) }),
@@ -326,6 +333,7 @@ export function createPrefsStore(storage: StorageLike | undefined = defaultStora
         lyricsAlign: s.lyricsAlign,
         lyricsCase: s.lyricsCase,
         lyricsFont: s.lyricsFont,
+        urduStyle: s.urduStyle,
         lyricsParticles: s.lyricsParticles,
         lyricsParticleIntensity: s.lyricsParticleIntensity,
         lyricsBeatStrength: s.lyricsBeatStrength,
