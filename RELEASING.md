@@ -178,3 +178,4 @@ On a clean Windows 10/11 x64 machine or VM:
 4. Run the manual Windows checklist; record results in `RAAG_REBUILD_STATUS.md`.
 5. Distribute the installer (and its SHA-256). Do not describe the release as signed, auto-updating or
    Windows-verified unless those things are true.
+- [ ] v0.28.0: press D (8D on/off, dot orbits in time with the sound, headphones); E opens/closes the equalizer; Settings > Playback > Volume booster shows a warning and the dock badge, loud songs do not crackle; Settings > Backup & help: export, then restore (app restarts, library back, old one kept as raag.db.before-restore-*); Report a problem copies text without song names; playlist cover shows a stack, a playlist with no art shows its letter; dock cover glides into Now Playing; "Jump to now" stays centred when pressed.

@@ -123,6 +123,7 @@ export function createAudioControls(dependencies: AudioControlsDependencies): Au
           engine.resume();
           pushEq();
           engine.setSpatial(prefs.getState().spatial);
+          engine.setBoost(prefs.getState().volumeBoost);
         }
         if (ready !== get().engineReady) set({ engineReady: ready });
       },
@@ -163,6 +164,7 @@ export function createAudioControls(dependencies: AudioControlsDependencies): Au
     if (state.speed !== previous.speed) pushSpeed();
     if (state.eqEnabled !== previous.eqEnabled || state.eqGains !== previous.eqGains) pushEq();
     if (state.spatial !== previous.spatial) engine.setSpatial(state.spatial);
+    if (state.volumeBoost !== previous.volumeBoost) engine.setBoost(state.volumeBoost);
   });
   const stopPlayback = playback.subscribe((state, previous) => {
     const id = state.session?.current?.track.id;

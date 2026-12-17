@@ -1,7 +1,7 @@
 /** Pure keyboard-shortcut mapping (no DOM, no stores): the key handler and the Settings list both read this, so they cannot drift apart. */
 
 export type ShortcutAction =
-  | { readonly kind: 'togglePlay' | 'next' | 'previous' | 'mute' | 'shuffle' | 'repeat' | 'queue' | 'lyrics' | 'fullscreen' | 'speedUp' | 'speedDown' | 'favorite' | 'settings' }
+  | { readonly kind: 'togglePlay' | 'next' | 'previous' | 'mute' | 'shuffle' | 'repeat' | 'queue' | 'lyrics' | 'fullscreen' | 'speedUp' | 'speedDown' | 'favorite' | 'settings' | 'spatial' | 'equalizer' }
   | { readonly kind: 'seek'; readonly deltaSeconds: number }
   | { readonly kind: 'volume'; readonly delta: number }
   | { readonly kind: 'seekPercent'; readonly percent: number };
@@ -13,7 +13,7 @@ export interface KeyInput {
   readonly alt: boolean;
 }
 
-export type CustomizableId = 'togglePlay' | 'next' | 'previous' | 'mute' | 'shuffle' | 'repeat' | 'queue' | 'lyrics' | 'fullscreen' | 'favorite' | 'speedUp' | 'speedDown';
+export type CustomizableId = 'togglePlay' | 'next' | 'previous' | 'mute' | 'shuffle' | 'repeat' | 'queue' | 'lyrics' | 'fullscreen' | 'favorite' | 'speedUp' | 'speedDown' | 'spatial' | 'equalizer';
 /** The actions whose key the listener may change in Settings, with their built-in key. (Arrows, digits, F11, ? and Ctrl combinations stay fixed.) */
 export const CUSTOMIZABLE: readonly { readonly id: CustomizableId; readonly label: string; readonly key: string }[] = [
   { id: 'togglePlay', label: 'Play / pause', key: ' ' },
@@ -26,6 +26,8 @@ export const CUSTOMIZABLE: readonly { readonly id: CustomizableId; readonly labe
   { id: 'queue', label: 'Queue', key: 'q' },
   { id: 'lyrics', label: 'Lyrics Mode', key: 'l' },
   { id: 'fullscreen', label: 'Fullscreen', key: 'f' },
+  { id: 'spatial', label: '8D audio on / off', key: 'd' },
+  { id: 'equalizer', label: 'Equalizer on / off', key: 'e' },
   { id: 'speedDown', label: 'Slower', key: '[' },
   { id: 'speedUp', label: 'Faster', key: ']' },
 ];

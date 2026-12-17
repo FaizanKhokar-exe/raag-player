@@ -28,6 +28,7 @@ export * from './browse-ipc.js';
 export * from './track-detail-ipc.js';
 export * from './lyrics-studio-ipc.js';
 export * from './track-edit-ipc.js';
+export * from './support-ipc.js';
 export * from './update-ipc.js';
 export * from './playback-ipc.js';
 export * from './collections-ipc.js';
@@ -57,6 +58,7 @@ import type {
   ThumbnailDto,
   WallpaperDto,
 } from './collections-ipc.js';
+import type { SupportIpcContract } from './support-ipc.js';
 import type { UpdateStatusDto } from './update-ipc.js';
 import type { EditTrackInfoRequest, EditTrackInfoResultDto, ResetTrackInfoResultDto } from './track-edit-ipc.js';
 import type { LyricsSearchRequest, LyricsSearchResultDto, SaveLyricsRequest, SaveLyricsResultDto } from './lyrics-studio-ipc.js';
@@ -227,7 +229,7 @@ export interface CollectionsIpcContract {
   'wallpaper:clear': { request: void; response: IpcResult<ClearWallpaperResponse> };
 }
 
-export interface IpcContract extends LibraryIpcContract, PlaybackIpcContract, CollectionsIpcContract {
+export interface IpcContract extends LibraryIpcContract, PlaybackIpcContract, CollectionsIpcContract, SupportIpcContract {
   'app:ping': { request: PingRequest; response: PingResponse };
   'diagnostics:checkDatabase': { request: void; response: DatabaseDiagnosticsResponse };
   /**
@@ -310,6 +312,10 @@ export const IPC_INVOKE_CHANNELS = [
   'wallpaper:get',
   'wallpaper:choose',
   'wallpaper:clear',
+  'backup:export',
+  'backup:import',
+  'support:report',
+  'support:openLogFolder',
 ] as const satisfies readonly IpcChannel[];
 
 // Compile-time guarantee that the list above is complete.

@@ -1,4 +1,5 @@
 import { HeartButton } from './parts.js';
+import { withViewTransition } from './view-transition.js';
 import { useRef } from 'react';
 import { useStore } from 'zustand';
 import { usePlaybackStore } from '../playback/PlaybackStoreProvider.js';
@@ -13,7 +14,7 @@ import { useAudioControls, usePrefs, useServices, useUi } from './services.js';
 
 /** The player bar. Opaque (never see-through over the content), always the same height, every control a real button. */
 export function Dock() {
-  const { playback, collections, ui, audioControls, thumbnails } = useServices();
+  const { prefs, playback, collections, ui, audioControls, thumbnails } = useServices();
   const actions = useActions();
   const nowPlayingStore = useNowPlayingStoreApi();
   const customCover = useNowPlaying((s) => s.artwork.custom === true);
@@ -32,10 +33,12 @@ export function Dock() {
   const dockSpectrum = usePrefs((s) => s.dockSpectrum);
   const visualizer = usePrefs((s) => s.visualizer);
   const sleep = useAudioControls((s) => s.sleep);
-  const npOpen = useUi((s) => s.nowPlayingOpen);
   const speedButton = useRef<HTMLButtonElement | null>(null);
   const eqButton = useRef<HTMLButtonElement | null>(null);
   const eqOn = usePrefs((s) => s.eqEnabled);
+  const spatialOn = usePrefs((s) => s.spatial.enabled);
+  const boost = usePrefs((s) => s.volumeBoost);
+  const npOpen = useUi((s) => s.nowPlayingOpen);
   const sleepButton = useRef<HTMLButtonElement | null>(null);
 
   const track = current?.track;
@@ -65,10 +68,10 @@ export function Dock() {
           <div className="nx-dock-meta"><span className="nx-dock-title nx-muted" data-testid="player-title">Nothing playing</span><span className="nx-dock-artist nx-faint">Pick a song to start</span></div>
         ) : (
           <>
-            <button type="button" className="nx-icon-btn" style={{ width: 58, height: 58, borderRadius: 12, padding: 0 }} aria-label="Open Now Playing" onClick={() => ui.getState().openNowPlaying('full')}>
+            <button type="button" className="nx-icon-btn" style={{ width: 58, height: 58, borderRadius: 12, padding: 0, viewTransitionName: npOpen ? undefined : 'np-cover' }} aria-label="Open Now Playing" onClick={() => withViewTransition(() => ui.getState().openNowPlaying('full'))}>
               <Cover trackId={track.id} seed={track.album ?? track.title} size="sm" label="" className="" />
             </button>
-            <div className="nx-dock-meta">
+            <div className="nx-dock-meta" key={track.id}>
               <span className="nx-dock-title nx-ellipsis nx-text" dir="auto" data-testid="player-title">{track.title}</span>
               <span className="nx-dock-artist nx-ellipsis nx-text" dir="auto" data-testid="player-artist">{track.artist}</span>
             </div>
@@ -124,6 +127,9 @@ export function Dock() {
         <button ref={eqButton} type="button" className="nx-icon-btn" aria-label="Equalizer" data-active={eqOn} data-testid="player-eq" onClick={() => ui.getState().openPopover({ kind: 'eq', anchor: anchorOf(eqButton.current) })}>
           <Icon name="eq" size={19} />
         </button>
+        <button type="button" className="nx-icon-btn" aria-label={spatialOn ? '8D audio: on' : '8D audio: off'} data-keys="D" data-active={spatialOn} data-testid="player-8d" onClick={() => prefs.getState().setSpatial({ enabled: !spatialOn })}>
+          <Icon name="headphones" size={19} />
+        </button>
         <button ref={speedButton} type="button" className="nx-icon-btn" aria-label={`Playback speed ${speed}×`} data-active={speed !== 1} data-testid="player-speed" onClick={() => ui.getState().openPopover({ kind: 'speed', anchor: anchorOf(speedButton.current) })}>
           <Icon name="speed" size={19} />
         </button>
@@ -147,6 +153,11 @@ export function Dock() {
           style={{ ['--fill' as string]: `${Math.round((muted ? 0 : volume) * 100)}%` }}
           onChange={(event) => act.setVolume(Number(event.currentTarget.value) / 100)}
         />
+        {boost > 1 && (
+          <button type="button" className="nx-boost-badge" data-testid="player-boost" aria-label={`Volume booster ${Math.round(boost * 100)}%. Click to switch it off`} data-tip="Volume booster is on. Click to switch it off." onClick={() => prefs.getState().setVolumeBoost(1)}>
+            +{Math.round((boost - 1) * 100)}%
+          </button>
+        )}
         <button type="button" className="nx-icon-btn" aria-label="Open Now Playing" disabled={track === undefined} onClick={() => { audioControls.getState().activateEngine(); ui.getState().openNowPlaying('full'); }}>
           <Icon name="expand" size={18} />
         </button>

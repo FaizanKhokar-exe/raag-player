@@ -1200,11 +1200,24 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - **8D audio:** `audio/spatial.ts` + engine branch: HRTF PannerNode orbit driven by two oscillators (speed live), procedural room reverb (deterministic), dry/wet crossfade, branch unplugged when off (no CPU). Prefs `spatial`; Settings > Playback and player-bar popover tab "8D audio". Fails soft if the browser lacks nodes.
 - **Verified (Linux, automated):** lint, tsc -b, unit tests (ui 432), build, e2e 119 incl. new EQ/8D test. **Not verified:** how 8D actually sounds on real headphones/earbuds, Windows.
 
-## Phase 32 - v0.27.0 (playlist + lyrics fixes, script fonts, motion)
+## Phase 32 - v0.27.0 (playlist + lyrics fixes, motion; script fonts later removed in v0.28.0)
 
 - **Playlists:** `addTracks` skips songs the playlist already holds (and repeats inside one request) and returns `skippedTrackIds`; new optional `allowDuplicates`. The UI asks "Already in this playlist" with Keep as is / Add again anyway (`collections.duplicates`). Creating a playlist from a list (e.g. a saved queue) is unchanged and keeps it exactly.
 - **Lyrics bugs:** (1) a scroll glide started on a list that was later replaced kept "running" on the old element and blocked the new one, so lyrics added from the lyrics page stayed out of view until you scrolled away and back; fixed (glide tracks its container and stops when it changes; a new list is placed instantly). (2) Before the first line (start / repeat / seek to start) the list now scrolls to the top (it stayed at the end of the last play); manual-scroll detach is dropped when the song restarts.
-- **Fonts:** `app/scripts.ts` (`scriptOf`, `langOf`) puts `data-script` + `lang` on each line; stacks per script in theme.css (Windows system faces, none bundled); new pref `urduStyle` (Nastaliq/Naskh) in Settings > Lyrics; no letter-spacing on non-Latin text.
+- **Fonts:** a per-script typeface layer was added here and **removed in v0.28.0** at the owner's request (`scripts.ts`, `urduStyle` pref and its CSS are gone; RTL direction handling stays).
 - **Performance:** lyrics: blur only within 4 lines of the sung one, `will-change` only on near lines.
 - **Motion (CSS only, off under reduce-motion / low performance):** lyrics fade-in, staggered grid/quick-tile entry, press feedback, cover lift on hover, pill pop.
 - **Verified (Linux, automated):** lint, tsc -b, unit tests (ui 435, desktop 826, infrastructure 1021), build, e2e 121/121; the lyrics test fails without the fix (scrollTop 270). **Not verified:** how the script fonts look on Windows (depends on installed faces), real-device feel of motion, performance gain not measured (reasoned only), Windows upgrade.
+
+## Phase 33 - v0.28.0 (8D live, booster, backup, problem report, covers, animations)
+
+- **Removed:** script fonts (see Phase 32).
+- **8D:** `engine.spatialPose()` returns the orbit position from the same phase the panner uses (latency-corrected); the panel dot/trail is rAF-driven from it. Shortcuts `D` (8D) and `E` (equalizer) with notices; player-bar button `player-8d`.
+- **Volume booster:** `setBoost(1..2)` -> gain -> DynamicsCompressor limiter (-1.5 dB, ratio 20) before the destination; pref `volumeBoost`; Settings > Playback chips Off/125/150/200% with a hearing-safety confirm (from Off, or to 200%) and warning banner; dock badge `player-boost` (click = off).
+- **Backup/restore:** `library-backup.ts` (consistent `connection.backup()`, validation, staged restore applied at next start before the DB opens; current DB kept as `raag.db.before-restore-*`). Channels `backup:export`, `backup:import`, `support:report`, `support:openLogFolder` (`support-ipc.ts`, `register-support-ipc.ts`). Not in the backup: settings/theme/wallpaper (localStorage), music files.
+- **Crash log:** `crash-log.ts` -> `<userData>/logs/raag-errors.log` (256 KB cap, 1 rotation, home path scrubbed); uncaughtException/unhandledRejection recorded; "Report a problem" builds a copyable text with version/OS and no song names. Nothing is sent anywhere.
+- **Playlist cover:** `PlaylistCover` fan of up to 3 distinct-album covers over the generated gradient; `pickCoverTrackIds` = one artwork track per album, max 3.
+- **Pages:** `PageBanner` on Albums/Artists/Genres/Playlists/Settings; About page simplified (licences folded away).
+- **Animations:** `view-transition.ts` shared cover glide dock <-> Now Playing (fallback when unsupported / reduce-motion / low perf); track-change fade/slide of titles and cover.
+- **Fix:** "Jump to now" jumped right while pressed (`:active` scale overrode its centring transform).
+- **Verified (Linux, automated):** eslint, `tsc -b`, all unit suites (2682+ passing), build, e2e 124/124. **Not verified:** how 8D sounds on headphones, booster loudness/limiter on real hardware, glide feel, backup restore swap on Windows, Windows upgrade, perf unmeasured.

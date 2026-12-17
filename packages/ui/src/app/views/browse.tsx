@@ -5,7 +5,7 @@ import { useLibraryStore } from '../../library/LibraryStoreProvider.js';
 import { addFolderAndScan, useActions } from '../actions.js';
 import { Icon } from '../../theme/Icon.js';
 import { Cover } from '../Cover.js';
-import { Empty, ErrorNote, Hero, Loading, PlayButtons, Tile } from '../parts.js';
+import { Empty, ErrorNote, Hero, Loading, PageBanner, PlayButtons, Tile } from '../parts.js';
 import { useServices } from '../services.js';
 import { TrackList } from '../TrackList.js';
 
@@ -83,10 +83,7 @@ export function GroupsView({ kind }: { kind: GroupKindDto }) {
   const items = ready ? groups.items : [];
   return (
     <div className="nx-page" data-testid={`view-${KIND_VIEW[kind]}`}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-        <h1 className="nx-h1">{KIND_TITLE[kind]}</h1>
-        <span className="nx-muted">{ready && groups.status === 'ready' ? plural(items.length, kind) : ''}</span>
-      </div>
+      <PageBanner icon={kind === 'artist' ? 'artists' : kind === 'genre' ? 'genres' : 'albums'} title={KIND_TITLE[kind]} summary={ready && groups.status === 'ready' ? plural(items.length, kind) : ''} />
       {groups.error !== undefined && ready && <ErrorNote message={groups.error.message} onRetry={() => library.getState().retryBrowse()} />}
       {!ready || (groups.status === 'loading' && items.length === 0) ? (
         <div className="nx-grid" role="status" aria-label="Loading">{Array.from({ length: 12 }, (_, i) => <div key={i} className="nx-skeleton" style={{ aspectRatio: '0.85' }} />)}</div>

@@ -1,5 +1,9 @@
 import { ensureDatabaseName, migrateLegacyProfile } from './legacy-profile.js';
-import { app, BrowserWindow, dialog, ipcMain, net, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron';
+import os from 'node:os';
+import { createErrorLog, buildSupportReport, type ErrorLog } from './crash-log.js';
+import { registerSupportIpc } from './ipc/register-support-ipc.js';
+import { applyPendingRestore, stageRestore, PENDING_RESTORE_FILE } from '@raag/infrastructure';
 import path from 'node:path';
 import fsPromises from 'node:fs/promises';
 import { parseTrackId } from '@raag/domain';
@@ -230,8 +234,34 @@ const publishToRenderers: PublishEvent = (channel, payload) => {
   }
 };
 
+/** The local error log (v0.28.0): created on first use, after the profile folder is settled. Nothing in it is ever sent anywhere. */
+let errorLogInstance: ErrorLog | undefined;
+function errorLog(): ErrorLog {
+  errorLogInstance ??= createErrorLog({ folder: path.join(app.getPath('userData'), 'logs'), homeDirectory: os.homedir() });
+  return errorLogInstance;
+}
+
 function logError(message: string, error: unknown): void {
   console.error(message, error);
+  errorLog().write(message, error);
+}
+
+process.on('uncaughtException', (error) => { logError('[raag] uncaught exception:', error); });
+process.on('unhandledRejection', (reason) => { logError('[raag] unhandled rejection:', reason); });
+
+/** The native "save a backup" and "choose a backup" dialogs (v0.28.0). The window never names a path: main asks the listener. */
+async function pickBackupSavePath(): Promise<string | undefined> {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const options = { title: 'Back up your RAAG Player library', defaultPath: path.join(app.getPath('documents'), `RAAG-library-${stamp}.raagbackup`), filters: [{ name: 'RAAG library backup', extensions: ['raagbackup'] }] };
+  const result = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
+  return result.canceled ? undefined : result.filePath;
+}
+async function pickBackupOpenPath(): Promise<string | undefined> {
+  const options: OpenDialogOptions = { title: 'Choose a RAAG Player library backup', properties: ['openFile'], filters: [{ name: 'RAAG library backup', extensions: ['raagbackup', 'sqlite', 'db'] }, { name: 'All files', extensions: ['*'] }] };
+  const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+  return result.canceled ? undefined : result.filePaths[0];
 }
 
 /**
@@ -305,12 +335,15 @@ function logLibraryDiagnostic(event: LibraryServicesDiagnostic): void {
 function startApplication(): void {
   if (!isPrimaryInstance) return;
   try {
+    // A backup the listener chose to restore is applied now, before the database is opened (the old library is kept beside it, never deleted).
+    const restore = applyPendingRestore(path.join(app.getPath('userData'), 'library'), libraryDatabasePath(), Date.now, (message, error) => logError(message, error));
+    if (restore === 'restored') console.warn('[raag] restored the library from a backup; the previous library was kept next to it.');
     libraryServices = createLibraryServices({ databasePath: libraryDatabasePath(), onDiagnostic: logLibraryDiagnostic });
   } catch (error) {
     // A library that cannot be opened (corrupt file, newer-version database,
     // unwritable folder) must be reported, not silently ignored or half-run.
     const detail = error instanceof Error ? error.message : String(error);
-    console.error('[raag] could not open the library database:', error);
+    logError('[raag] could not open the library database:', error);
     dialog.showErrorBox('RAAG Player cannot open its library', `${detail}\n\nThe database is at:\n${libraryDatabasePath()}`);
     app.exit(1);
     return;
@@ -432,6 +465,41 @@ function startApplication(): void {
     wallpaper: wallpaperStore,
     pickWallpaperFile,
     isTrustedSender,
+    log: logError,
+  });
+  const services = libraryServices;
+  registerSupportIpc({
+    registrar: { handle: (channel, listener) => ipcMain.handle(channel, (event, request: unknown) => listener(event, request)) },
+    isTrustedSender,
+    backupTo: (destination) => services.backupTo(destination),
+    pickBackupSavePath,
+    pickBackupOpenPath,
+    stageRestore: (file) => stageRestore(path.join(app.getPath('userData'), 'library'), file),
+    confirmRestore: async (summary) => {
+      const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      const options = {
+        type: 'warning' as const,
+        buttons: ['Restore and restart', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Restore this backup?',
+        message: `Restore ${summary.playlists} playlists, ${summary.favorites} favorites and ${summary.tracks} songs from this backup?`,
+        detail: 'RAAG Player will restart. Your current library is not deleted: it is kept next to the restored one. Your music files are never touched.',
+      };
+      const result = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+      return result.response === 0;
+    },
+    discardStaged: () => { try { fsSync.rmSync(path.join(app.getPath('userData'), 'library', PENDING_RESTORE_FILE), { force: true }); } catch { /* nothing staged */ } },
+    relaunch: () => { app.relaunch(); app.quit(); },
+    report: () => ({
+      text: buildSupportReport({
+        appVersion: app.getVersion(), electron: process.versions.electron ?? '', chrome: process.versions.chrome ?? '', platform: process.platform, arch: process.arch,
+        osRelease: os.release(), locale: app.getLocale(), packaged: app.isPackaged, logLines: errorLog().tail(25),
+      }),
+      logFolder: errorLog().folder,
+    }),
+    openFolder: async (folder) => { fsSync.mkdirSync(folder, { recursive: true }); return (await shell.openPath(folder)) === ''; },
+    fileName: (file) => path.basename(file),
     log: logError,
   });
   // "Recently played" is recorded here in main, from the playback traffic the renderer already sends - no channel of its own.

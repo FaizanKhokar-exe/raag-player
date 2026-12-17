@@ -7,7 +7,6 @@ import { usePlaybackPositionSelector, usePlaybackStore } from '../playback/Playb
 import { Icon } from '../theme/Icon.js';
 import { usePrefs, useServices } from './services.js';
 import { isRtlText } from './rtl.js';
-import { langOf, scriptOf } from './scripts.js';
 import { applyLyricsCase } from './lyrics-case.js';
 import type { SungLines } from '../prefs/prefs-store.js';
 
@@ -25,9 +24,8 @@ const Line = memo(function Line({ line, index, distance, active, depthBlur, sing
   const step = Math.min(Math.abs(distance), OPACITY.length - 1);
   // Lines already sung: dim (normal), fade away over two lines, or vanish. While the listener scrolls by hand (`reveal`) everything shows.
   const rtl = isRtlText(line.text);
-  const script = scriptOf(line.text);
   const textCase = usePrefs((s) => s.lyricsCase);
-  const shownText = script === 'latin' || script === 'cyrillic' || script === 'greek' ? applyLyricsCase(line.text, textCase) : line.text;
+  const shownText = rtl ? line.text : applyLyricsCase(line.text, textCase);
   const gone = !reveal && distance < 0 && (sung === 'hide' || (sung === 'fade' && distance < -2));
   const fading = !reveal && distance < 0 && sung === 'fade' && distance >= -2;
   return (
@@ -45,7 +43,6 @@ const Line = memo(function Line({ line, index, distance, active, depthBlur, sing
       data-gone={gone ? 'true' : undefined}
       dir={rtl ? 'rtl' : 'ltr'}
       data-rtl={rtl ? 'true' : undefined}
-      data-script={script === 'latin' ? undefined : script}
       tabIndex={gone ? -1 : undefined}
       title="Play from here"
       onClick={() => onSeek(line)}
@@ -56,7 +53,7 @@ const Line = memo(function Line({ line, index, distance, active, depthBlur, sing
         ['--lyric-scale' as string]: active ? 1 : 0.96,
       }}
     >
-      {line.text === '' ? <span aria-label="Instrumental break">♪ ♪ ♪</span> : <span className={active ? 'nx-lyric-fill nx-text' : 'nx-text'} dir="auto" lang={langOf(script)}>{shownText}</span>}
+      {line.text === '' ? <span aria-label="Instrumental break">♪ ♪ ♪</span> : <span className={active ? 'nx-lyric-fill nx-text' : 'nx-text'} dir="auto" lang={rtl ? 'ur' : undefined}>{shownText}</span>}
     </button>
   );
 });
@@ -81,7 +78,6 @@ export function Lyrics() {
   const align = usePrefs((s) => s.lyricsAlign);
   const textCase = usePrefs((s) => s.lyricsCase);
   const font = usePrefs((s) => s.lyricsFont);
-  const urdu = usePrefs((s) => s.urduStyle);
   const speed = usePrefs((s) => s.speed);
   const lines = lyrics.lines;
   const storeIndex = usePlaybackPositionSelector((positionMs) => activeLyricIndex(lines, positionMs) ?? -1);
@@ -316,7 +312,7 @@ export function Lyrics() {
 
   const found = lyrics.status === 'ready' && lyrics.availability === 'found';
   return (
-    <section className="nx-np-right" aria-label="Lyrics" data-testid="lyrics-panel" data-anim={animation} data-align={align} data-case={textCase} data-font={font} data-urdu={urdu} data-playing={playing ? 'true' : 'false'} data-status={lyrics.status === 'ready' ? (lyrics.availability ?? 'ready') : lyrics.status}>
+    <section className="nx-np-right" aria-label="Lyrics" data-testid="lyrics-panel" data-anim={animation} data-align={align} data-case={textCase} data-font={font} data-playing={playing ? 'true' : 'false'} data-status={lyrics.status === 'ready' ? (lyrics.availability ?? 'ready') : lyrics.status}>
       {body}
       {found && (
         <button type="button" className="nx-btn nx-lyrics-jump" data-show={detached && away !== undefined ? 'true' : 'false'} data-away={shownAway} tabIndex={detached && away !== undefined ? 0 : -1} aria-hidden={detached && away !== undefined ? undefined : true} data-testid="lyrics-jump" onClick={() => { rejoin(); centre(activeIndex, false); }}>

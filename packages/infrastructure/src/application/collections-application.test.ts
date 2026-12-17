@@ -104,7 +104,7 @@ describe('playlists', () => {
   it('creates with a normalised name and tracks, and returns the view', () => {
     const a = add({ durationSeconds: 60 });
     const view = app.createPlaylist('  My   list ', [a, crypto.randomUUID()]);
-    expect(view).toMatchObject({ name: 'My list', trackCount: 1, durationSeconds: 60, coverTrackIds: [a] });
+    expect(view).toMatchObject({ name: 'My list', trackCount: 1, durationSeconds: 60, coverTrackIds: [] });
   });
   it('enforces the playlist limit with limit-reached and the name rule with name-invalid', () => {
     app.createPlaylist('a');

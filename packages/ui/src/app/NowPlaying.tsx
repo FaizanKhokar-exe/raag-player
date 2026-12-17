@@ -1,3 +1,4 @@
+import { withViewTransition } from './view-transition.js';
 import { HeartButton } from './parts.js';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -130,7 +131,7 @@ function NowPlayingLayer({ closing }: { closing: boolean }) {
       </div>
 
       <div ref={topBar} className="nx-np-top" data-shown={topShown ? 'true' : 'false'} data-testid="np-top">
-        <button type="button" className="nx-icon-btn" aria-label="Close Now Playing" data-testid="np-close" onClick={() => ui.getState().closeNowPlaying()}>
+        <button type="button" className="nx-icon-btn" aria-label="Close Now Playing" data-testid="np-close" onClick={() => withViewTransition(() => ui.getState().closeNowPlaying())}>
           <Icon name="chevronDown" size={26} />
         </button>
         <div className="nx-np-modes" role="group" aria-label="View">
@@ -155,10 +156,10 @@ function NowPlayingLayer({ closing }: { closing: boolean }) {
       <div className="nx-np-stage">
         <div className="nx-np-left">
           <div className="nx-np-cover" data-testid="np-cover">
-            <div className="nx-np-cover-art"><Artwork size="100%" title={track?.title} seed={track?.album ?? track?.title} /></div>
+            <div className="nx-np-cover-art" style={{ viewTransitionName: 'np-cover' }}><Artwork size="100%" title={track?.title} seed={track?.album ?? track?.title} /></div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minWidth: 0 }}>
-            <div style={{ minWidth: 0, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div className="nx-np-meta" key={track?.id ?? 'none'} style={{ minWidth: 0, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span className="nx-np-title nx-clamp-2 nx-text" dir="auto" data-testid="np-title">{track?.title ?? 'Nothing playing'}</span>
               <span className="nx-np-artist nx-ellipsis nx-text" dir="auto" data-testid="np-artist">{track?.artist ?? ''}</span>
             </div>

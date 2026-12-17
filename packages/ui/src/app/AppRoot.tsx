@@ -1,3 +1,4 @@
+import { withViewTransition } from './view-transition.js';
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { LibraryStoreProvider } from '../library/LibraryStoreProvider.js';
@@ -114,7 +115,7 @@ function AppEffects() {
         if (s.modal !== undefined) s.closeModal();
         else if (s.menu !== undefined) s.closeMenu();
         else if (s.popover !== undefined) s.closePopover();
-        else if (s.nowPlayingOpen) s.closeNowPlaying();
+        else if (s.nowPlayingOpen) withViewTransition(() => s.closeNowPlaying());
         else if (playback.getState().queue.open) playback.getState().setQueueOpen(false);
         return;
       }
@@ -145,6 +146,8 @@ function AppEffects() {
         case 'lyrics': if (s.nowPlayingOpen && s.nowPlayingLayout === 'lyrics') s.closeNowPlaying(); else s.openNowPlaying('lyrics'); return;
         case 'fullscreen': event.preventDefault(); toggleFullscreen(); return;
         case 'favorite': { const id = state.session?.current?.track.id; if (id !== undefined) void collections.getState().toggleFavorite(id); return; }
+        case 'spatial': { const on = !prefs.getState().spatial.enabled; prefs.getState().setSpatial({ enabled: on }); playback.setState({ notice: on ? '8D audio on' : '8D audio off' }); return; }
+        case 'equalizer': { const on = !prefs.getState().eqEnabled; prefs.getState().setEqEnabled(on); playback.setState({ notice: on ? 'Equalizer on' : 'Equalizer off' }); return; }
         case 'settings': event.preventDefault(); s.navigate({ name: 'settings' }); return;
         case 'speedUp':
         case 'speedDown': {

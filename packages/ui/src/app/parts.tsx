@@ -3,6 +3,22 @@ import { Icon, type IconName } from '../theme/Icon.js';
 
 /** Small presentational pieces shared by the views. */
 
+/** The tinted banner at the top of a page (same look as Songs): an icon, the title, a one-line summary and the page's main actions. */
+export function PageBanner({ icon, title, summary, children, testId }: { icon: IconName; title: string; summary?: string; children?: ReactNode; testId?: string }) {
+  return (
+    <header className="nx-songs-head nx-banner-head" data-testid={testId ?? 'page-banner'}>
+      <div className="nx-banner-id">
+        <span className="nx-banner-icon" aria-hidden="true"><Icon name={icon} size={24} /></span>
+        <div className="nx-songs-title">
+          <h1 className="nx-h1">{title}</h1>
+          {summary !== undefined && <span className="nx-muted" data-testid="banner-summary">{summary}</span>}
+        </div>
+      </div>
+      {children !== undefined && <div className="nx-songs-actions">{children}</div>}
+    </header>
+  );
+}
+
 export function Tile({ cover, title, subtitle, onOpen, onPlay, onMenu, playLabel, testId }: { cover: ReactNode; title: string; subtitle?: string | undefined; onOpen: () => void; onPlay?: () => void; onMenu?: (event: MouseEvent) => void; playLabel?: string; testId?: string }) {
   return (
     <div className="nx-tile-wrap">

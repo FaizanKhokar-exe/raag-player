@@ -948,6 +948,82 @@ test('lyrics: a song that starts over (repeat) goes back to the top at once; lyr
   await app.close();
 });
 
+test('8D: a player-bar button and the D key switch it, the orbit dot moves with the real audio, and the volume booster warns and shows a badge', async () => {
+  const { app, window } = await openApp();
+  await playRow(window, 'Alpha');
+  await waitPlaying(window);
+  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'false');
+  await window.getByTestId('player-8d').click();
+  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'true');
+  await window.keyboard.press('d');
+  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'false');
+  await window.keyboard.press('d');
+  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'true');
+  await window.keyboard.press('e');
+  await expect(window.getByTestId('player-eq')).toHaveAttribute('data-active', 'true');
+
+  // The orbit picture reads the engine: the dot has moved after a moment.
+  await window.getByTestId('nav-settings').click();
+  await window.getByTestId('settings-tab-playback').click();
+  const place = async (): Promise<string> => window.locator('.nx-orbit-dot').evaluate((el) => (el as HTMLElement).style.transform);
+  const first = await place();
+  await expect.poll(place, { timeout: 8_000 }).not.toBe(first);
+
+  // Volume booster: asks first (nothing changes on "Cancel"), then shows a badge in the player bar that switches it off.
+  await window.getByRole('button', { name: '150%' }).click();
+  await expect(window.getByTestId('dialog')).toContainText('hurt your hearing');
+  await window.getByTestId('dialog').getByRole('button', { name: /cancel/i }).click();
+  await expect(window.getByTestId('player-boost')).toHaveCount(0);
+  await window.getByRole('button', { name: '150%' }).click();
+  await window.getByTestId('dialog').getByRole('button', { name: 'Boost it' }).click();
+  await expect(window.getByTestId('boost-warning')).toBeVisible();
+  await expect(window.getByTestId('player-boost')).toContainText('+50%');
+  await window.getByTestId('player-boost').click();
+  await expect(window.getByTestId('player-boost')).toHaveCount(0);
+  await app.close();
+});
+
+test('backup: a library backup is written where the listener chose; a file that is not a backup is refused; the problem report has no music names', async () => {
+  const target = path.join(box.sandbox, 'mine.raagbackup');
+  const notBackup = path.join(box.sandbox, 'notes.txt');
+  fs.writeFileSync(notBackup, 'not a database');
+  const { app, window } = await openApp();
+  await app.evaluate(({ dialog }, file) => {
+    (dialog as unknown as { showSaveDialog: unknown }).showSaveDialog = async () => ({ canceled: false, filePath: file });
+  }, target);
+  await window.getByTestId('nav-settings').click();
+  await window.getByTestId('settings-tab-backup').click();
+  await window.getByTestId('backup-export').click();
+  await expect(window.getByTestId('backup-message')).toContainText('mine.raagbackup', { timeout: 15_000 });
+  expect(fs.statSync(target).size).toBeGreaterThan(1000);
+  expect(fs.readFileSync(target).subarray(0, 15).toString('latin1')).toBe('SQLite format 3');
+
+  await pickFolders(app, notBackup);
+  await window.getByTestId('backup-import').click();
+  await expect(window.getByTestId('backup-message')).toContainText('not a RAAG Player backup');
+
+  await window.getByTestId('support-report').click();
+  const text = await window.getByTestId('support-report-text').inputValue();
+  expect(text).toContain('RAAG Player problem report');
+  expect(text).not.toContain('Charlie');
+  await app.close();
+});
+
+test('pages share one look: Albums, Artists, Genres, Playlists and Settings open with the tinted banner; a playlist without covers shows its first letter', async () => {
+  const { app, window } = await openApp();
+  for (const [nav, title] of [['nav-albums', 'Albums'], ['nav-artists', 'Artists'], ['nav-genres', 'Genres'], ['nav-playlists', 'Playlists'], ['nav-settings', 'Settings']] as const) {
+    await window.getByTestId(nav).click();
+    await expect(window.getByTestId(nav === 'nav-settings' ? 'settings-banner' : 'page-banner').getByRole('heading', { name: title })).toBeVisible();
+  }
+  await window.getByTestId('nav-playlists').click();
+  await window.getByTestId('new-playlist').click();
+  await window.getByTestId('dialog').getByRole('textbox').fill('Zed mix');
+  await window.getByTestId('dialog').getByRole('button', { name: /create/i }).click();
+  await expect(window.getByTestId('playlist-cover').first()).toBeVisible();
+  await expect(window.getByTestId('playlist-cover').first()).toContainText('Z');
+  await app.close();
+});
+
 test('settings: the Updates section shows the version; a development run reports that updates need the installed app', async () => {
   const { app, window } = await openApp();
   await window.getByTestId('nav-settings').click();
@@ -1065,7 +1141,15 @@ test('Lyrics: "Jump to now" stays hidden while following, shows after scrolling 
   await window.getByTestId('lyrics-list').hover();
   await window.mouse.wheel(0, 1600);
   await expect(jump).toHaveAttribute('data-show', 'true', { timeout: 5_000 });
-  await jump.click();
+  // Pressed (mouse held down) it must stay put: the press feedback once threw it to the right.
+  await expect.poll(async () => (await jump.boundingBox())?.width ?? 0).toBeGreaterThan(40);
+  const resting = await jump.boundingBox();
+  await jump.hover();
+  await window.mouse.down();
+  await window.waitForTimeout(250);
+  const pressed = await jump.boundingBox();
+  expect(Math.abs((pressed?.x ?? 0) + (pressed?.width ?? 0) / 2 - ((resting?.x ?? 0) + (resting?.width ?? 0) / 2))).toBeLessThan(4);
+  await window.mouse.up();
   await expect(jump).toHaveAttribute('data-show', 'false', { timeout: 5_000 });
   await app.close();
 });

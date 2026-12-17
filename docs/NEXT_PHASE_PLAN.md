@@ -1,6 +1,6 @@
 # Next phase plan (proposal; section 1 is built, the rest is not)
 
-> v0.27.0 (built): playlist duplicate guard, lyrics repeat + late-add fixes, script fonts, motion polish. v0.26.0 (built): Equalizer redesign + 8D audio. v0.25.0 (built): RAAG rename with migration, Home + Songs redesign, tonal dynamic theming. v0.26.0 (planned): better Equalizer + 8D audio (auto-pan circle + speed slider, HRTF, headphones/earbuds).
+> v0.28.0 (built): live 8D + shortcuts, volume booster, backup/restore, problem report, playlist cover stack, cover glide. Next: Windows checklist (gapless/crossfade, media keys, device switch), code signing, accessibility audit. v0.27.0 (built): playlist duplicate guard, lyrics repeat + late-add fixes, motion polish (script fonts removed in 0.28). v0.26.0 (built): Equalizer redesign + 8D audio. v0.25.0 (built): RAAG rename with migration, Home + Songs redesign, tonal dynamic theming. v0.26.0 (planned): better Equalizer + 8D audio (auto-pan circle + speed slider, HRTF, headphones/earbuds).
 
 > v0.23.0: polish release (particles, auto-hiding Now Playing top bar, lyrics case, same-file .lrc save, reliable Open-with). Open idea list: richer Visualizer mode, beat tuning with ~60 real songs (Beat test tool / per-device offset / cached beat maps).
 

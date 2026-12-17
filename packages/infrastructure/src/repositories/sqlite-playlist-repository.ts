@@ -41,32 +41,25 @@ export interface CoverCandidate {
 const PARK_OFFSET = 1_000_000;
 /** How many entries (from the start) are looked at to pick a cover: bounded so listing 200 playlists stays cheap. */
 const COVER_SCAN_ROWS = 80;
-const COVER_TILES = 4;
+const COVER_TILES = 3;
 
 /**
- * Up to four track ids to build a playlist's mosaic cover from.
- *  1. Distinct ALBUMS first (a playlist of one album should not show four identical tiles), preferring tracks
- *     that carry embedded artwork, then the rest, each group in playlist order. A track with no album counts as
- *     its own album (singles).
- *  2. If fewer than four albums exist, the remaining tiles are filled with other distinct tracks in playlist order.
- * Pure, so it is unit-tested without a database.
+ * Up to three track ids for a playlist's cover stack: one per DISTINCT album, and only songs that really have a picture
+ * (a stack of identical or empty cards would say nothing). A track with no album counts as its own album (singles).
+ * In playlist order, so the first song with a cover is the front card. No song with a picture gives `[]` (the app then
+ * draws the playlist's own gradient with its first letter). Pure, so it is unit-tested without a database.
  */
 export function pickCoverTrackIds(candidates: readonly CoverCandidate[]): string[] {
-  const ordered = [...candidates.filter((c) => c.hasArtwork), ...candidates.filter((c) => !c.hasArtwork)];
   const chosen: string[] = [];
   const albums = new Set<string>();
-  for (const candidate of ordered) {
+  for (const candidate of candidates) {
     if (chosen.length >= COVER_TILES) break;
-    if (chosen.includes(candidate.trackId)) continue;
+    if (!candidate.hasArtwork || chosen.includes(candidate.trackId)) continue;
     const album = candidate.album?.normalize('NFC').trim().toLowerCase();
     const key = album === undefined || album === '' ? `track:${candidate.trackId}` : `album:${candidate.albumArtist?.trim().toLowerCase() ?? ''}|${album}`;
     if (albums.has(key)) continue;
     albums.add(key);
     chosen.push(candidate.trackId);
-  }
-  for (const candidate of ordered) {
-    if (chosen.length >= COVER_TILES) break;
-    if (!chosen.includes(candidate.trackId)) chosen.push(candidate.trackId);
   }
   return chosen;
 }

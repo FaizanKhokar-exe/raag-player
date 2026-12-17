@@ -1,6 +1,7 @@
 import { PLAYLIST_LIMITS } from '@raag/shared';
 import type { LibraryRootRepository, PlaybackSessionRepository, TrackRepository } from '@raag/domain';
 import { openDatabase } from '../database/index.js';
+import { writeBackup, type BackupSummary } from '../database/library-backup.js';
 import { createNodeFileSystem } from '../filesystem/node-file-system.js';
 import type { FileSystem } from '../filesystem/file-system.js';
 import { createMusicMetadataReader, type MetadataReader } from '../metadata/music-metadata-reader.js';
@@ -72,6 +73,8 @@ export interface LibraryServices {
    * scan, then closes the database. Nothing writes after the database is
    * closed. Idempotent; every call resolves once shutdown has finished.
    */
+  /** v0.28.0: writes a verified snapshot of the library database to `destination` (see `library-backup.ts`). */
+  backupTo(destination: string): Promise<BackupSummary>;
   close(): Promise<void>;
 }
 
@@ -123,6 +126,7 @@ export function createLibraryServices(options: LibraryServicesOptions): LibraryS
 
     return {
       databasePath: options.databasePath,
+      backupTo: (destination) => writeBackup(database.connection, destination),
       trackRepository,
       trackEdits: trackRepository,
       libraryRootRepository,

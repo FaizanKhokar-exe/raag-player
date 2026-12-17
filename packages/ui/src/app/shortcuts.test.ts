@@ -15,7 +15,7 @@ describe('resolveShortcut', () => {
     expect(k('7')).toEqual({ kind: 'seekPercent', percent: 70 });
   });
   it('maps toggles, fullscreen and navigation', () => {
-    for (const [key, kind] of [['m', 'mute'], ['s', 'shuffle'], ['r', 'repeat'], ['q', 'queue'], ['l', 'lyrics'], ['f', 'fullscreen'], ['F11', 'fullscreen'], ['h', 'favorite'], [']', 'speedUp'], ['[', 'speedDown'], ['?', 'settings']] as const) {
+    for (const [key, kind] of [['m', 'mute'], ['s', 'shuffle'], ['r', 'repeat'], ['q', 'queue'], ['l', 'lyrics'], ['f', 'fullscreen'], ['F11', 'fullscreen'], ['h', 'favorite'], [']', 'speedUp'], ['[', 'speedDown'], ['?', 'settings'], ['d', 'spatial'], ['e', 'equalizer']] as const) {
       expect(k(key)).toEqual({ kind });
     }
     expect(k(',', { ctrl: true })).toEqual({ kind: 'settings' });

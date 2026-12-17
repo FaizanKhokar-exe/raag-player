@@ -1,10 +1,28 @@
+import { useEffect, useRef } from 'react';
 import { SPATIAL_PRESETS, SPATIAL_SECONDS_RANGE } from '../audio/spatial.js';
 import { usePrefs, useServices } from './services.js';
 
 /** 8D audio: the song circles around your head, live, on whatever is playing. Made for headphones and earbuds. Every control is realtime. */
 export function SpatialPanel({ testIdPrefix = 'spatial' }: { testIdPrefix?: string }) {
-  const { prefs } = useServices();
+  const { prefs, engine } = useServices();
   const spatial = usePrefs((s) => s.spatial);
+  const dot = useRef<HTMLDivElement>(null);
+  const trail = useRef<HTMLDivElement>(null);
+  // The dot follows where the engine says the sound is right now (same clock as the audio), so what you see is what you hear.
+  useEffect(() => {
+    let frame = 0;
+    const draw = (): void => {
+      const pose = engine.spatialPose();
+      if (dot.current !== null && pose !== undefined) {
+        dot.current.style.transform = `translate3d(${(pose.x * 110).toFixed(1)}px, ${(pose.y * 56).toFixed(1)}px, 0) scale(${(1 + (pose.y > 0 ? -0.18 * pose.y : 0.14 * -pose.y)).toFixed(3)})`;
+        dot.current.style.opacity = String(pose.y > 0 ? 0.55 + 0.2 * (1 - pose.y) : 1); // behind the head: a little fainter, like it is further away
+        if (trail.current !== null) trail.current.style.transform = dot.current.style.transform;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [engine]);
   const active = SPATIAL_PRESETS.find((item) => item.secondsPerTurn === spatial.secondsPerTurn && item.width === spatial.width && item.room === spatial.room)?.id;
   return (
     <div className="nx-spatial" data-testid={`${testIdPrefix}-panel`}>
@@ -12,9 +30,12 @@ export function SpatialPanel({ testIdPrefix = 'spatial' }: { testIdPrefix?: stri
         <span className="nx-muted">The song circles around your head, live. Use headphones or earbuds: on speakers it just sounds odd.</span>
         <button type="button" role="switch" aria-checked={spatial.enabled} aria-label="8D audio" className="nx-switch" data-testid={`${testIdPrefix}-switch`} onClick={() => prefs.getState().setSpatial({ enabled: !spatial.enabled })} />
       </div>
-      <div className="nx-orbit" data-on={spatial.enabled ? 'true' : 'false'} data-direction={spatial.direction} style={{ ['--orbit-seconds' as string]: `${spatial.secondsPerTurn}s`, ['--orbit-width' as string]: String(0.35 + 0.65 * spatial.width) }} aria-hidden="true">
-        <div className="nx-orbit-ring"><div className="nx-orbit-head" /><div className="nx-orbit-dot" /></div>
-        <span className="nx-orbit-l">L</span><span className="nx-orbit-r">R</span>
+      <div className="nx-orbit" data-on={spatial.enabled ? 'true' : 'false'} data-testid="spatial-orbit" aria-hidden="true">
+        <div className="nx-orbit-ring" style={{ ['--orbit-width' as string]: String(0.35 + 0.65 * spatial.width) }} />
+        <div className="nx-orbit-head" />
+        <div className="nx-orbit-trail" ref={trail} />
+        <div className="nx-orbit-dot" ref={dot} />
+        <span className="nx-orbit-l">L</span><span className="nx-orbit-r">R</span><span className="nx-orbit-f">front</span>
       </div>
       <div className="nx-chips" role="group" aria-label="8D styles">
         {SPATIAL_PRESETS.map((item) => (

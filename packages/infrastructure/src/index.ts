@@ -24,6 +24,14 @@ export {
   type Migration,
   type MigrationResult,
   type MigrationErrorCode,
+  applyPendingRestore,
+  inspectBackup,
+  stageRestore,
+  writeBackup,
+  PENDING_RESTORE_FILE,
+  type BackupSummary,
+  type InspectResult,
+  type RestoreOutcome,
 } from './database/index.js';
 
 // --- Phase 2B: SQLite implementation of the domain's TrackRepository port ---

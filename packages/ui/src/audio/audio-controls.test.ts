@@ -13,6 +13,7 @@ function setup() {
     setEqEnabled: (e: boolean) => void engineCalls.push(`enabled:${e}`),
     setGains: (g: readonly number[]) => void engineCalls.push(`gains:${g[0]}`),
     setSpatial: () => undefined,
+    setBoost: () => undefined,
     spatialAvailable: false,
   } as unknown as AudioEngine;
   const prefs = createPrefsStore(undefined);

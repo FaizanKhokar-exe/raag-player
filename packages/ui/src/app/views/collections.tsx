@@ -3,8 +3,9 @@ import type { ListSourceDto, PlaybackContextDto } from '@raag/shared';
 import { formatDuration, plural } from '../../library/format.js';
 import { useCollections } from '../../collections/CollectionsStoreProvider.js';
 import { useActions } from '../actions.js';
-import { Cover, MosaicCover } from '../Cover.js';
-import { Empty, ErrorNote, Hero, Loading, PlayButtons, Tile } from '../parts.js';
+import { Cover, PlaylistCover } from '../Cover.js';
+import { Empty, ErrorNote, Hero, Loading, PageBanner, PlayButtons, Tile } from '../parts.js';
+import { Icon } from '../../theme/Icon.js';
 import { useServices } from '../services.js';
 import { TrackList } from '../TrackList.js';
 
@@ -85,10 +86,9 @@ export function PlaylistsView() {
   useEffect(() => void collections.getState().loadPlaylists(), [collections]);
   return (
     <div className="nx-page" data-testid="view-playlists">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <h1 className="nx-h1">Playlists</h1>
-        <button type="button" className="nx-btn nx-btn--primary" data-testid="new-playlist" onClick={() => actions.askCreatePlaylist()}>New playlist</button>
-      </div>
+      <PageBanner icon="playlist" title="Playlists" summary={playlists.status === 'ready' ? plural(playlists.items.length, 'playlist') : ''}>
+        <button type="button" className="nx-btn nx-btn--primary" data-testid="new-playlist" onClick={() => actions.askCreatePlaylist()}><Icon name="plus" size={16} /> New playlist</button>
+      </PageBanner>
       {playlists.status === 'error' && <ErrorNote message="Could not load your playlists." onRetry={() => void collections.getState().loadPlaylists()} />}
       {playlists.items.length === 0 && playlists.status === 'ready' ? (
         <Empty icon="playlist" title="Make your first playlist" body="Group songs for a mood, a trip or a workout. You can add songs from any song's ⋯ menu.">
@@ -100,7 +100,7 @@ export function PlaylistsView() {
             <Tile
               key={list.id}
               testId="playlist-tile"
-              cover={<MosaicCover trackIds={list.coverTrackIds} seed={list.id} size="md" />}
+              cover={<PlaylistCover trackIds={list.coverTrackIds} seed={list.id} name={list.name} size="md" />}
               title={list.name}
               subtitle={plural(list.trackCount, 'song')}
               onOpen={() => ui.getState().navigate({ name: 'playlist', id: list.id })}
@@ -131,7 +131,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
   const tracks = current.entries.map((entry) => entry.track);
   return (
     <div className="nx-page" data-testid="view-playlist">
-      <Hero cover={<MosaicCover trackIds={playlist.coverTrackIds} seed={playlist.id} size="md" />} kicker="Playlist" title={playlist.name} subtitle={`${plural(playlist.trackCount, 'song')}${playlist.durationSeconds === undefined ? '' : ` · ${formatDuration(playlist.durationSeconds)}`}`}>
+      <Hero cover={<PlaylistCover trackIds={playlist.coverTrackIds} seed={playlist.id} name={playlist.name} size="md" />} kicker="Playlist" title={playlist.name} subtitle={`${plural(playlist.trackCount, 'song')}${playlist.durationSeconds === undefined ? '' : ` · ${formatDuration(playlist.durationSeconds)}`}`}>
         <PlayButtons label={playlist.name} disabled={tracks.length === 0} onPlay={() => actions.playList(source)} onShuffle={() => void playback.getState().setShuffle(true).then(() => actions.playList(source, { shuffle: true }))} />
         <button type="button" className="nx-icon-btn" aria-label="Playlist options" aria-haspopup="menu" data-testid="playlist-options" onClick={(event) => { const r = event.currentTarget.getBoundingClientRect(); actions.showMenuAt(r.left, r.bottom + 4, actions.playlistMenu(playlist)); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>

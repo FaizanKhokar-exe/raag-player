@@ -299,6 +299,26 @@ describe('8D audio in the engine', () => {
     engine.setSpatial({ enabled: true, secondsPerTurn: 20, width: 0.7, room: 0.3, direction: 'counter' });
     expect(fake.oscillators[1]?.frequency.value).toBeCloseTo(1 / 20);
   });
+  it('reports where the sound is now: the orbit angle follows the audio clock and the speed that was set, even when the speed changes mid-turn', () => {
+    const fake = spatialContext();
+    const clock = fake.context as { currentTime: number };
+    const engine = createAudioEngine({ element: {}, createContext: () => fake.context });
+    expect(engine.spatialPose()).toBeUndefined();
+    engine.connect();
+    engine.setSpatial({ enabled: true, secondsPerTurn: 8, width: 1, room: 0, direction: 'clockwise' });
+    const start = engine.spatialPose();
+    expect(start?.x).toBeCloseTo(0);
+    expect(start?.y).toBeCloseTo(-1); // in front of the head
+    clock.currentTime = 2; // a quarter turn
+    expect(engine.spatialPose()?.x).toBeCloseTo(1);
+    expect(engine.spatialPose()?.y).toBeCloseTo(0);
+    engine.setSpatial({ enabled: true, secondsPerTurn: 4, width: 1, room: 0, direction: 'clockwise' }); // twice as fast from here on
+    clock.currentTime = 3; // a quarter turn more
+    expect(engine.spatialPose()?.x).toBeCloseTo(0);
+    expect(engine.spatialPose()?.y).toBeCloseTo(1); // behind the head
+    engine.setSpatial({ enabled: true, secondsPerTurn: 4, width: 0, room: 0, direction: 'counter' });
+    expect(Math.abs(engine.spatialPose()?.x ?? 9)).toBeLessThan(0.36); // a narrow orbit swings only a little sideways
+  });
   it('settings given before the graph exists are applied when it is built; turning it off unplugs the branch after the crossfade', async () => {
     const fake = spatialContext();
     const engine = createAudioEngine({ element: {}, createContext: () => fake.context });
@@ -315,5 +335,53 @@ describe('8D audio in the engine', () => {
     expect(engine.connect()).toBe(true);
     expect(engine.spatialAvailable).toBe(false);
     expect(() => engine.setSpatial({ enabled: true, secondsPerTurn: 10, width: 1, room: 0, direction: 'clockwise' })).not.toThrow();
+  });
+});
+
+describe('volume booster in the engine', () => {
+  function boostContext() {
+    const base = spatialContext();
+    const params = new Map<string, { value: number }>();
+    const gains: { gain: { value: number } }[] = [];
+    const compressor = { connect: (n: unknown) => n, disconnect: () => undefined, threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 1 }, attack: { value: 0 }, release: { value: 0 } };
+    const context: AudioContextLike = {
+      ...base.context,
+      createGain: () => { const g = { connect: (n: unknown) => n, disconnect: () => undefined, gain: { value: 1 } }; gains.push(g); return g; },
+      createDynamicsCompressor: () => compressor,
+    };
+    void params;
+    return { context, gains, compressor };
+  }
+  it('is available when the browser has a compressor, and a limiter only works while boosting', () => {
+    const fake = boostContext();
+    const engine = createAudioEngine({ element: {}, createContext: () => fake.context });
+    expect(engine.boostAvailable).toBe(false);
+    engine.setBoost(1.5); // before the graph: kept and applied on connect
+    engine.connect();
+    expect(engine.boostAvailable).toBe(true);
+    expect(fake.compressor.ratio.value).toBe(20);
+    expect(fake.compressor.threshold.value).toBeLessThan(0);
+    expect(fake.gains.some((g) => Math.abs(g.gain.value - 1.5) < 1e-9)).toBe(true);
+    engine.setBoost(1);
+    expect(fake.compressor.ratio.value).toBe(1); // off: the limiter does nothing
+    expect(fake.compressor.threshold.value).toBe(0);
+  });
+  it('never goes below normal or above twice as loud, and ignores nonsense', () => {
+    const fake = boostContext();
+    const engine = createAudioEngine({ element: {}, createContext: () => fake.context });
+    engine.connect();
+    engine.setBoost(9);
+    expect(fake.gains.some((g) => g.gain.value === 2)).toBe(true);
+    engine.setBoost(Number.NaN);
+    expect(fake.compressor.ratio.value).toBe(1);
+    engine.setBoost(0.2);
+    expect(fake.compressor.ratio.value).toBe(1);
+  });
+  it('a browser without a compressor keeps playing normally, with the booster off', () => {
+    const fake = spatialContext();
+    const engine = createAudioEngine({ element: {}, createContext: () => fake.context });
+    engine.connect();
+    engine.setBoost(2);
+    expect(engine.boostAvailable).toBe(false);
   });
 });

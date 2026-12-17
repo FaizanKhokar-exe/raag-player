@@ -8,12 +8,13 @@ import { EqualizerPanel } from '../EqualizerPanel.js';
 import { SpatialPanel } from '../SpatialPanel.js';
 import { baseName, formatBytes, plural } from '../../library/format.js';
 import { useLibraryStore } from '../../library/LibraryStoreProvider.js';
-import { BEAT_OFFSET_RANGE, SPEEDS, WALLPAPER_BLUR_RANGE, WALLPAPER_DIM_RANGE, type PerformanceMode, type VisualizerStyle, type LyricsAnimation, type SungLines, type LyricsAlign, type LyricsCase, type LyricsFont, type UrduStyle, type ParticleLevel } from '../../prefs/prefs-store.js';
+import { BEAT_OFFSET_RANGE, SPEEDS, WALLPAPER_BLUR_RANGE, WALLPAPER_DIM_RANGE, type PerformanceMode, type VisualizerStyle, type LyricsAnimation, type SungLines, type LyricsAlign, type LyricsCase, type LyricsFont, type ParticleLevel } from '../../prefs/prefs-store.js';
 import { Icon, type IconName } from '../../theme/Icon.js';
 import { LYRICS_SIZE_RANGE, SWATCHES } from '../../theme/theme-store.js';
 import type { MoodMode } from '../../theme/mood.js';
 import { useCollections } from '../../collections/CollectionsStoreProvider.js';
 import { useActions, addFolderAndScan } from '../actions.js';
+import { PageBanner } from '../parts.js';
 import { usePrefs, useServices, useUpdates } from '../services.js';
 
 function Setting({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -39,10 +40,85 @@ function AboutSection() {
       <h2 className="raag-about-name" id="set-about">{PRODUCT_NAME}</h2>
       <p className="raag-about-tagline">{TAGLINE}</p>
       <p className="nx-muted raag-about-text">{ABOUT_TEXT}</p>
-      <p className="nx-muted" style={{ fontSize: 13, margin: '14px 0 0' }} data-testid="about-version">{version === '' ? 'Version unknown' : `Version ${version}`} · Your music stays on your computer.</p>
+      <p className="raag-about-version" data-testid="about-version">{version === '' ? 'Version unknown' : `Version ${version}`}</p>
+      <ul className="raag-about-facts" aria-label="What RAAG Player stands for">
+        <li><Icon name="lock" size={15} /> Private: no accounts, no ads, no tracking</li>
+        <li><Icon name="folder" size={15} /> Plays your own files and never changes them</li>
+        <li><Icon name="headphones" size={15} /> Live lyrics, equalizer and 8D audio</li>
+      </ul>
       <div className="raag-about-actions"><button type="button" className="nx-btn" data-testid="replay-intro" onClick={() => intro.getState().replay()}>Watch the intro again</button></div>
-      <p className="nx-muted" style={{ fontSize: 12, margin: '18px 0 0' }}>Typeset in Cormorant Garamond (SIL Open Font License), Sora and Inter.</p>
+      <details className="raag-about-licences">
+        <summary>Open-source licences</summary>
+        <p>Typefaces: Cormorant Garamond (SIL Open Font License 1.1), Sora and Inter. RAAG Player is built on Electron, React and other open-source software and is grateful to their authors.</p>
+      </details>
     </section>
+  );
+}
+
+/** v0.28.0: back up / restore the library, and a plain-text problem report. Nothing here sends anything anywhere. */
+function BackupSection() {
+  const { bridge } = useServices();
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | undefined>(undefined);
+  const [report, setReport] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const run = async (task: () => Promise<void>): Promise<void> => {
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      await task();
+    } catch {
+      setMessage({ tone: 'error', text: 'Something went wrong. Nothing was changed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const backUp = (): Promise<void> => run(async () => {
+    const result = await bridge.invoke('backup:export', undefined);
+    if (!result.ok) return setMessage({ tone: 'error', text: result.error.message });
+    if (result.value.outcome === 'saved') setMessage({ tone: 'ok', text: `Saved ${result.value.fileName}: ${result.value.summary.playlists} playlists, ${result.value.summary.favorites} favorites, ${result.value.summary.tracks} songs. Keep it somewhere safe, like a USB drive or cloud folder.` });
+  });
+  const restore = (): Promise<void> => run(async () => {
+    const result = await bridge.invoke('backup:import', undefined);
+    if (!result.ok) return setMessage({ tone: 'error', text: result.error.message });
+    if (result.value.outcome === 'rejected') setMessage({ tone: 'error', text: result.value.reason });
+    if (result.value.outcome === 'restarting') setMessage({ tone: 'ok', text: 'Restoring… RAAG Player is restarting.' });
+  });
+  const showReport = (): Promise<void> => run(async () => {
+    const result = await bridge.invoke('support:report', undefined);
+    if (!result.ok) return setMessage({ tone: 'error', text: result.error.message });
+    setReport(result.value.text);
+    try {
+      await navigator.clipboard.writeText(result.value.text);
+      setMessage({ tone: 'ok', text: 'Copied. Paste it into your message and describe what happened. It contains no music names and nothing is sent automatically.' });
+    } catch {
+      setMessage({ tone: 'ok', text: 'Select the text below and copy it into your message. Nothing is sent automatically.' });
+    }
+  });
+  const openLogs = (): Promise<void> => run(async () => {
+    const result = await bridge.invoke('support:openLogFolder', undefined);
+    if (!result.ok || !result.value.opened) setMessage({ tone: 'error', text: 'The folder could not be opened.' });
+  });
+  return (
+    <>
+      <section className="nx-card" aria-labelledby="set-backup" data-testid="backup-settings">
+        <h2 className="nx-h2" id="set-backup">Back up your library</h2>
+        <p className="nx-muted" style={{ margin: 0 }}>Saves your playlists, favorites, play history, edited song names, attached lyrics and covers, and your list of music folders, in one file. It does not contain your music. Restoring puts everything back, and your current library is kept aside, never deleted.</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="nx-btn nx-btn--primary" disabled={busy} data-testid="backup-export" onClick={() => void backUp()}><Icon name="upload" size={16} /> Back up now…</button>
+          <button type="button" className="nx-btn" disabled={busy} data-testid="backup-import" onClick={() => void restore()}>Restore from a backup…</button>
+        </div>
+        {message !== undefined && <p className={message.tone === 'error' ? 'nx-banner' : 'nx-tag'} role={message.tone === 'error' ? 'alert' : 'status'} data-testid="backup-message" style={message.tone === 'ok' ? { color: 'var(--ok)', margin: 0 } : { margin: 0 }}><span>{message.text}</span></p>}
+      </section>
+      <section className="nx-card" aria-labelledby="set-help" data-testid="help-settings">
+        <h2 className="nx-h2" id="set-help">Something not working?</h2>
+        <p className="nx-muted" style={{ margin: 0 }}>RAAG Player keeps a small error log on this computer (never uploaded). If you want help, copy the report and send it yourself.</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="nx-btn" disabled={busy} data-testid="support-report" onClick={() => void showReport()}>Copy problem report</button>
+          <button type="button" className="nx-btn" disabled={busy} data-testid="support-logs" onClick={() => void openLogs()}>Open the logs folder</button>
+        </div>
+        {report !== undefined && <textarea className="nx-input nx-report" readOnly value={report} rows={9} aria-label="Problem report" data-testid="support-report-text" />}
+      </section>
+    </>
   );
 }
 
@@ -181,9 +257,9 @@ function Slider({ value, min, max, step = 1, onChange, label, format }: { value:
 }
 
 interface SettingsSection { readonly id: SectionId; readonly label: string; readonly icon: IconName; readonly content: ReactNode }
-type SectionId = 'appearance' | 'playback' | 'lyrics' | 'performance' | 'library' | 'shortcuts' | 'updates' | 'about';
+type SectionId = 'appearance' | 'playback' | 'lyrics' | 'performance' | 'library' | 'backup' | 'shortcuts' | 'updates' | 'about';
 /** Remembered while the app runs, so coming back to Settings lands on the section you were in. */
-const SECTION_IDS: readonly SectionId[] = ['appearance', 'playback', 'lyrics', 'performance', 'library', 'shortcuts', 'updates', 'about'];
+const SECTION_IDS: readonly SectionId[] = ['appearance', 'playback', 'lyrics', 'performance', 'library', 'backup', 'shortcuts', 'updates', 'about'];
 /** Remembered while the app runs, so coming back to Settings lands on the section you were in. */
 const lastSection = new Map<'current', SectionId>();
 const rememberedSection = (): SectionId => SECTION_IDS.find((id) => id === lastSection.get('current')) ?? 'appearance';
@@ -193,7 +269,7 @@ export function SettingsView() {
   const [active, setActiveState] = useState<SectionId>(rememberedSection);
   const setActive = (id: SectionId): void => { rememberSection(id); setActiveState(id); };
   const updateReady = useUpdates((u) => u.status.state === 'available' || u.status.state === 'ready');
-  const { theme, prefs, wallpaper: wallpaperStore, library, collections } = useServices();
+  const { theme, prefs, wallpaper: wallpaperStore, library, collections, ui } = useServices();
   const actions = useActions();
   const mode = useStore(theme, (s) => s.mode);
   const accent = useStore(theme, (s) => s.accent);
@@ -287,6 +363,22 @@ export function SettingsView() {
         <EqualizerPanel />
         <h3 className="nx-h3" style={{ margin: '18px 0 8px' }}>8D audio</h3>
         <SpatialPanel />
+        <Setting title="Volume booster" hint="Plays louder than the original, like VLC's over-100% volume. A limiter keeps peaks from crackling.">
+          <Chips<string> label="Volume booster" value={String(p.volumeBoost)} options={[{ id: '1', label: 'Off' }, { id: '1.25', label: '125%' }, { id: '1.5', label: '150%' }, { id: '2', label: '200%' }]} onChange={(v) => {
+            const next = Number(v);
+            const risky = next > 1 && (p.volumeBoost <= 1 || next >= 2);
+            if (!risky) { prefs.getState().setVolumeBoost(next); return; }
+            ui.getState().openModal({
+              kind: 'confirm',
+              title: `Boost the volume to ${Math.round(next * 100)}%?`,
+              body: 'This makes music louder than it was recorded. Very loud sound can hurt your hearing and damage speakers or earphones, and quiet songs can sound harsh. Turn your computer volume down first, then raise it slowly. You can switch the booster off at any time here or from the badge next to the volume slider.',
+              confirmLabel: 'Boost it',
+              danger: true,
+              onConfirm: () => prefs.getState().setVolumeBoost(next),
+            });
+          }} />
+        </Setting>
+        {p.volumeBoost > 1 && <p className="nx-banner" role="status" data-testid="boost-warning" style={{ margin: 0 }}><span>Booster is on ({Math.round(p.volumeBoost * 100)}%). Very loud sound can damage hearing and speakers.</span></p>}
         <Setting title="Playback speed" hint="Pitch stays natural.">
           <Chips label="Playback speed" value={String(p.speed)} options={SPEEDS.map((s) => ({ id: String(s), label: s === 1 ? 'Normal' : `${s}×` }))} onChange={(value) => prefs.getState().setSpeed(Number(value))} />
         </Setting>
@@ -315,7 +407,6 @@ export function SettingsView() {
           <Chips<LyricsCase> label="Letter case" value={p.lyricsCase} onChange={(v) => prefs.getState().setLyricsCase(v)} options={[{ id: 'normal', label: 'Normal' }, { id: 'upper', label: 'CAPS' }, { id: 'lower', label: 'small' }, { id: 'small-caps', label: 'Small caps' }, { id: 'capitalize', label: 'Title Case' }]} />
         </Setting>
         <Setting title="Lyrics font"><Chips<LyricsFont> label="Lyrics font" value={p.lyricsFont} onChange={(v) => prefs.getState().setLyricsFont(v)} options={[{ id: 'default', label: 'Default' }, { id: 'serif', label: 'Serif' }, { id: 'rounded', label: 'Rounded' }, { id: 'mono', label: 'Mono' }]} /></Setting>
-        <Setting title="Urdu / Arabic style" hint="Lines in Urdu, Arabic or Persian, and Hindi, Tamil, Korean, Chinese and others, always get a typeface made for their script. Here you pick how Urdu looks."><Chips<UrduStyle> label="Urdu style" value={p.urduStyle} onChange={(v) => prefs.getState().setUrduStyle(v)} options={[{ id: 'nastaliq', label: 'Nastaliq' }, { id: 'naskh', label: 'Naskh' }]} /></Setting>
       </section>
       </>
     ) },
@@ -397,6 +488,7 @@ export function SettingsView() {
       </section>
       </>
     ) },
+    { id: 'backup', label: 'Backup & help', icon: 'upload', content: <BackupSection /> },
     { id: 'shortcuts', label: 'Shortcuts', icon: 'bars', content: (
       <>
       <section className="nx-card" aria-labelledby="set-keys">
@@ -417,7 +509,7 @@ export function SettingsView() {
 
   return (
     <div className="nx-page nx-settings" data-testid="view-settings">
-      <h1 className="nx-h1">Settings</h1>
+      <PageBanner icon="settings" title="Settings" summary="Make RAAG Player yours" testId="settings-banner" />
       <div className="nx-settings-layout">
         <nav className="nx-settings-nav" aria-label="Settings sections" data-testid="settings-nav">
           {sections.map((section) => (

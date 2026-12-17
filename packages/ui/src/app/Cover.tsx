@@ -61,17 +61,36 @@ function CoverInner({ trackId, seed, size = 'sm', round = false, className, labe
   );
 }
 
-/** Up to four covers in a 2x2 mosaic (a playlist's cover); one cover when only one distinct picture exists. */
-export function MosaicCover({ trackIds, seed, size = 'sm' }: { trackIds: readonly string[]; seed: string; size?: ThumbnailSizeDto }) {
-  const ids = trackIds.slice(0, 4);
-  if (ids.length < 4) {
-    return <Cover trackId={ids[0]} seed={seed} size={size} />;
+/**
+ * A playlist's cover: a small stack of its songs' covers fanned over a gradient that belongs to the playlist (the same playlist always
+ * gets the same colours). The first song is the front card, so the cover reads as one picture instead of four fighting for room.
+ * One distinct cover fills the space; none shows the gradient with the playlist's first letter.
+ */
+export function PlaylistCover({ trackIds, seed, name, size = 'sm' }: { trackIds: readonly string[]; seed: string; name: string; size?: ThumbnailSizeDto }) {
+  const ids = trackIds.slice(0, 3);
+  if (ids.length === 1) return <Cover trackId={ids[0]} seed={seed} size={size} />;
+  if (ids.length === 0) {
+    const initial = Array.from(name.trim())[0]?.toUpperCase() ?? '♪';
+    return (
+      <div className="nx-cover nx-pl-cover" data-testid="playlist-cover" data-count="0">
+        <GeneratedCover seed={seed} rounded={0} />
+        <span className="nx-pl-initial" aria-hidden="true">{initial}</span>
+      </div>
+    );
   }
+  const slots = ids.length === 2 ? (['back', 'front'] as const) : (['back', 'mid', 'front'] as const);
+  const ordered = [...ids].reverse(); // the first song is the front card
   return (
-    <div className="nx-cover nx-mosaic" data-testid="mosaic-cover">
-      {ids.map((id, index) => (
-        <Cover key={`${id}-${index}`} trackId={id} seed={`${seed}${index}`} size="sm" className="nx-mosaic-cell" />
-      ))}
+    <div className="nx-cover nx-pl-cover" data-testid="playlist-cover" data-count={ids.length}>
+      <GeneratedCover seed={seed} rounded={0} />
+      {slots.map((slot, index) => {
+        const id = ordered[index];
+        return id === undefined ? null : (
+          <div key={`${slot}-${id}`} className={`nx-pl-card nx-pl-card--${slot}`}>
+            <Cover trackId={id} seed={`${seed}${index}`} size="sm" className="nx-pl-card-cover" />
+          </div>
+        );
+      })}
     </div>
   );
 }

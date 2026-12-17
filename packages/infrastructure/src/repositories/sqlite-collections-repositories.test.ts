@@ -285,23 +285,26 @@ describe('SqlitePlaylistRepository', () => {
     expect(playlists.get(id)!.createdAtMs).toBe(created.createdAtMs);
   });
 
-  it('reports up to four cover tracks, preferring distinct albums', () => {
+  it('reports one cover track per distinct album with artwork', () => {
     const sameAlbum = [addTrack({ album: 'One', artwork: { kind: 'embedded' } }), addTrack({ album: 'One', artwork: { kind: 'embedded' } }), addTrack({ album: 'One', artwork: { kind: 'embedded' } })];
-    const other = addTrack({ album: 'Two' });
+    const other = addTrack({ album: 'Two', artwork: { kind: 'embedded' } });
     const { id } = playlists.create('Covers', [...sameAlbum, other]);
     const covers = playlists.get(id)!.coverTrackIds;
-    expect(covers).toHaveLength(4);
-    expect(covers.slice(0, 2)).toEqual([sameAlbum[0], other]);
+    expect(covers).toEqual([sameAlbum[0], other]);
   });
 });
 
 describe('pickCoverTrackIds (pure)', () => {
   const c = (trackId: string, album: string | undefined, hasArtwork = true) => ({ trackId, album, albumArtist: undefined, hasArtwork });
-  it('picks distinct albums first, then fills with distinct tracks', () => {
-    expect(pickCoverTrackIds([c('1', 'A'), c('2', 'A'), c('3', 'B'), c('4', 'A'), c('5', 'A')])).toEqual(['1', '3', '2', '4']);
+  it('picks one song per distinct album, in playlist order, at most three', () => {
+    expect(pickCoverTrackIds([c('1', 'A'), c('2', 'A'), c('3', 'B'), c('4', 'A'), c('5', 'C'), c('6', 'D')])).toEqual(['1', '3', '5']);
   });
-  it('prefers tracks with artwork and treats album-less tracks as separate', () => {
-    expect(pickCoverTrackIds([c('1', 'A', false), c('2', 'B'), c('3', undefined, false), c('4', undefined, false)])).toEqual(['2', '1', '3', '4']);
+  it('a playlist of one album gets one cover, not a stack of identical ones', () => {
+    expect(pickCoverTrackIds([c('1', 'A'), c('2', 'A'), c('3', 'A')])).toEqual(['1']);
+  });
+  it('skips songs without a picture and treats album-less songs as separate singles', () => {
+    expect(pickCoverTrackIds([c('1', 'A', false), c('2', 'B'), c('3', undefined), c('4', undefined, false), c('5', undefined)])).toEqual(['2', '3', '5']);
+    expect(pickCoverTrackIds([c('1', 'A', false), c('2', undefined, false)])).toEqual([]);
   });
   it('never repeats a track and handles empty input', () => {
     expect(pickCoverTrackIds([c('1', 'A'), c('1', 'A')])).toEqual(['1']);

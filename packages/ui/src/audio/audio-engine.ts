@@ -27,6 +27,17 @@ export interface AudioEngine {
   setSpatial(config: SpatialConfig): void;
   /** False when this browser lacks what 8D needs (the rest of the engine is unaffected). */
   readonly spatialAvailable: boolean;
+  /**
+   * Volume booster: plays louder than the original, 1 (off) .. 2 (twice as loud, +6 dB). A limiter sits behind it so the extra level
+   * squashes peaks instead of clipping them into crackle. No-op until the graph exists; applied when it is built.
+   */
+  setBoost(factor: number): void;
+  readonly boostAvailable: boolean;
+  /**
+   * Where the 8D sound is right now, on the same clock the audio runs on (not a separate animation): `x` -1 (left) .. 1 (right),
+   * `y` -1 (in front of the head) .. 1 (behind). `undefined` while there is no 8D graph. Used to draw the live orbit.
+   */
+  spatialPose(): { readonly x: number; readonly y: number } | undefined;
   /** Copies the current frequency data into `into` (length = `binCount`). `false` when there is no graph. */
   readFrequencies(into: Uint8Array): boolean;
   readonly binCount: number;
@@ -58,6 +69,15 @@ export interface AudioContextLike {
   createConvolver?(): ConvolverLike;
   createBuffer?(channels: number, length: number, sampleRate: number): BufferLike;
   createPeriodicWave?(real: Float32Array, imag: Float32Array): unknown;
+  /** Used as the safety limiter of the volume booster; a test double may leave it out, which turns the booster off. */
+  createDynamicsCompressor?(): CompressorLike;
+}
+export interface CompressorLike extends AudioNodeLike {
+  readonly threshold: ParamLike;
+  readonly knee: ParamLike;
+  readonly ratio: ParamLike;
+  readonly attack: ParamLike;
+  readonly release: ParamLike;
 }
 export interface ParamLike {
   value: number;
@@ -150,6 +170,14 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   let spatial: SpatialConfig = SPATIAL_DEFAULT;
   let spatialGraph: SpatialGraph | undefined;
   let spatialTimer: ReturnType<typeof setTimeout> | undefined;
+  // The orbit angle is the integral of the oscillator frequency. It is accumulated here (at every speed change) so the picture can ask
+  // "where is the sound now" without reading anything back from the audio thread.
+  let boostFactor = 1;
+  let boostGain: GainLike | undefined;
+  let limiter: CompressorLike | undefined;
+  let orbitPhase = 0;
+  let orbitPhaseAt = 0;
+  let orbitFrequency = 0;
 
   const defaultContext = (): AudioContextLike => {
     const Ctor = (globalThis as { AudioContext?: new (config?: unknown) => AudioContextLike }).AudioContext;
@@ -214,10 +242,26 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     return { dry, wet, roomGain, xGain, oscillator: sine, cosine, panner, entry: panner, linked: false };
   }
 
+  function applyBoost(): void {
+    if (boostGain === undefined || limiter === undefined || context === undefined) return;
+    const boosting = boostFactor > 1.001;
+    ease(context, boostGain.gain, boostFactor, 0.03);
+    // A real limiter only while boosting: threshold just under full scale, hard knee, fast attack. At 1x: ratio 1 = does nothing.
+    limiter.threshold.value = boosting ? -1.5 : 0;
+    limiter.knee.value = 0;
+    limiter.ratio.value = boosting ? 20 : 1;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+  }
+
   function applySpatial(): void {
     const graph = spatialGraph;
     if (graph === undefined || context === undefined || preamp === undefined) return;
     const frequency = 1 / spatial.secondsPerTurn;
+    const now = context.currentTime ?? 0;
+    orbitPhase += 2 * Math.PI * orbitFrequency * Math.max(0, now - orbitPhaseAt);
+    orbitPhaseAt = now;
+    orbitFrequency = frequency;
     graph.oscillator.frequency.value = frequency;
     graph.cosine.frequency.value = frequency;
     ease(context, graph.xGain.gain, (spatial.direction === 'counter' ? -1 : 1) * ORBIT_RADIUS * swingFor(spatial.width));
@@ -284,7 +328,24 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         }
         if (spatialGraph === undefined) gain.connect(analysis);
         analysis.connect(fade);
-        fade.connect(created.destination);
+        // Booster: fade -> boost gain -> limiter -> speakers. At 1x the limiter does nothing (ratio 1), so the normal sound is untouched.
+        boostGain = undefined;
+        limiter = undefined;
+        if (created.createDynamicsCompressor !== undefined) {
+          try {
+            const boost = created.createGain();
+            const guard = created.createDynamicsCompressor();
+            fade.connect(boost);
+            boost.connect(guard);
+            guard.connect(created.destination);
+            boostGain = boost;
+            limiter = guard;
+          } catch {
+            boostGain = undefined;
+            limiter = undefined;
+          }
+        }
+        if (boostGain === undefined) fade.connect(created.destination);
         fader = fade;
         context = created;
         source = node;
@@ -293,6 +354,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         analyser = analysis;
         apply();
         applySpatial();
+        applyBoost();
         return true;
       } catch (error) {
         failed = true; // do not retry a broken graph on every frame; playback keeps its normal output
@@ -322,6 +384,20 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     setSpatial(config) {
       spatial = config;
       applySpatial();
+    },
+    setBoost(factor) {
+      boostFactor = Math.min(2, Math.max(1, Number.isFinite(factor) ? factor : 1));
+      applyBoost();
+    },
+    get boostAvailable() {
+      return boostGain !== undefined;
+    },
+    spatialPose() {
+      if (spatialGraph === undefined || context === undefined || context.currentTime === undefined) return undefined;
+      // What is being heard now left the speakers `outputLatency` ago, so the picture follows that, not the clock of the audio thread.
+      const heard = context.currentTime - (context.outputLatency ?? 0);
+      const angle = orbitPhase + 2 * Math.PI * orbitFrequency * Math.max(0, heard - orbitPhaseAt);
+      return { x: (spatial.direction === 'counter' ? -1 : 1) * swingFor(spatial.width) * Math.sin(angle), y: -Math.cos(angle) };
     },
     get spatialAvailable() {
       return spatialGraph !== undefined;
@@ -362,6 +438,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       analyser = undefined;
       preamp = undefined;
       spatialGraph = undefined;
+      boostGain = undefined;
+      limiter = undefined;
       source = undefined;
       filters = [];
     },

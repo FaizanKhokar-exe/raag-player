@@ -985,33 +985,18 @@ input, textarea, [contenteditable='true'], [data-selectable] { user-select: text
 .nx-spatial-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .nx-spatial-row > span { display: flex; justify-content: space-between; color: var(--text-muted); }
 .nx-spatial-row input { width: 100%; accent-color: var(--accent-primary); }
-.nx-orbit { position: relative; height: 120px; display: grid; place-items: center; }
-.nx-orbit-ring { position: relative; width: 150px; height: 90px; border-radius: 50%; border: 1px dashed var(--border-strong, var(--border)); transform: scaleX(calc(0.55 + 0.45 * var(--orbit-width, 1))); }
-.nx-orbit-head { position: absolute; inset: 50% auto auto 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--surface-strong); border: 2px solid var(--text-muted); }
-.nx-orbit-dot { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--gradient-brand, var(--accent-primary)); box-shadow: 0 0 14px var(--accent-primary); opacity: 0.35; transform: translate(0, -45px); }
-.nx-orbit[data-on='true'] .nx-orbit-dot { opacity: 1; animation: nx-orbit var(--orbit-seconds, 12s) linear infinite; }
-.nx-orbit[data-direction='counter'] .nx-orbit-dot { animation-direction: reverse; }
-.nx-orbit-l, .nx-orbit-r { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-faint, var(--text-muted)); }
-.nx-orbit-l { left: 10%; } .nx-orbit-r { right: 10%; }
-@keyframes nx-orbit { from { transform: rotate(0deg) translate(0, -45px) rotate(0deg); } to { transform: rotate(360deg) translate(0, -45px) rotate(-360deg); } }
-:root[data-reduce-motion='true'] .nx-orbit-dot, :root[data-perf='low'] .nx-orbit-dot { animation: none !important; }
+.nx-orbit { position: relative; height: 132px; display: grid; place-items: center; }
+.nx-orbit > * { grid-area: 1 / 1; }
+.nx-orbit-ring { width: 220px; height: 112px; border-radius: 50%; border: 1px dashed var(--border-strong, var(--border)); transform: scaleX(var(--orbit-width, 1)); transition: transform 320ms var(--ease-out); }
+.nx-orbit-head { width: 26px; height: 26px; border-radius: 50%; background: var(--surface-strong); border: 2px solid var(--text-muted); }
+.nx-orbit-dot, .nx-orbit-trail { width: 16px; height: 16px; border-radius: 50%; will-change: transform; }
+.nx-orbit-dot { background: var(--gradient-brand, var(--accent-primary)); box-shadow: 0 0 16px var(--accent-primary); opacity: 0.35; }
+.nx-orbit-trail { background: var(--accent-primary); filter: blur(9px); opacity: 0.28; transform: scale(2); }
+.nx-orbit[data-on='false'] .nx-orbit-dot { filter: grayscale(1); box-shadow: none; }
+.nx-orbit[data-on='false'] .nx-orbit-trail { opacity: 0; }
+.nx-orbit-l, .nx-orbit-r, .nx-orbit-f { font-size: 11px; color: var(--text-faint, var(--text-muted)); }
+.nx-orbit-l { justify-self: start; } .nx-orbit-r { justify-self: end; } .nx-orbit-f { align-self: start; }
 @media (max-width: 520px) { .nx-eq-tip { display: none; } }
-
-/* v0.27.0: a typeface for every script. No fonts are bundled (offline, small installer): each stack names faces Windows ships, then generic fallbacks. */
-:root {
-  --font-nastaliq: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', 'Segoe UI', Tahoma, sans-serif;
-  --font-naskh: 'Noto Naskh Arabic', 'Sakkal Majalla', 'Traditional Arabic', 'Segoe UI', Tahoma, sans-serif;
-  --font-indic: 'Nirmala UI', 'Noto Sans Devanagari', 'Mangal', 'Segoe UI', sans-serif;
-  --font-cjk: 'Microsoft YaHei UI', 'Yu Gothic UI', 'Malgun Gothic', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
-}
-.nx-lyric[data-script] { letter-spacing: 0; text-transform: none; font-variant-caps: normal; }
-.nx-lyric[data-script='arabic'] { font-family: var(--font-nastaliq); font-weight: 600; line-height: 2; padding-block: 14px; }
-[data-testid='lyrics-panel'][data-urdu='naskh'] .nx-lyric[data-script='arabic'] { font-family: var(--font-naskh); font-weight: 700; line-height: 1.6; padding-block: 10px; }
-.nx-lyric[data-script='hebrew'] { font-family: 'Segoe UI', 'Arial Hebrew', Arial, sans-serif; font-weight: 700; line-height: 1.4; }
-.nx-lyric:is([data-script='devanagari'], [data-script='bengali'], [data-script='gurmukhi'], [data-script='gujarati'], [data-script='tamil'], [data-script='telugu'], [data-script='kannada'], [data-script='malayalam']) { font-family: var(--font-indic); font-weight: 700; line-height: 1.5; }
-.nx-lyric[data-script='thai'] { font-family: 'Leelawadee UI', 'Segoe UI', 'Noto Sans Thai', sans-serif; font-weight: 700; line-height: 1.5; }
-.nx-lyric:is([data-script='han'], [data-script='kana'], [data-script='hangul']) { font-family: var(--font-cjk); font-weight: 700; line-height: 1.4; }
-.nx-lyric:is([data-script='cyrillic'], [data-script='greek']) { letter-spacing: -0.3px; text-transform: initial; }
 
 /* v0.27.0: lighter lyrics (only the sung line and its neighbours get their own layer), and gentler motion across the app. All CSS, all off under reduce-motion / low performance. */
 .nx-lyric[data-near='true'] { will-change: opacity, transform; }
@@ -1047,3 +1032,63 @@ input, textarea, [contenteditable='true'], [data-selectable] { user-select: text
 :root[data-reduce-motion='true'] .nx-lyrics, :root[data-reduce-motion='true'] .nx-grid > *, :root[data-reduce-motion='true'] .nx-quick > *, :root[data-reduce-motion='true'] .nx-home-section > *, :root[data-reduce-motion='true'] .nx-pill, :root[data-reduce-motion='true'] .nx-modal-actions .nx-btn--primary,
 :root[data-perf='low'] .nx-lyrics, :root[data-perf='low'] .nx-grid > *, :root[data-perf='low'] .nx-quick > *, :root[data-perf='low'] .nx-home-section > *, :root[data-perf='low'] .nx-pill { animation: none !important; }
 :root[data-reduce-motion='true'] .nx-tile-wrap:hover .nx-tile-cover, :root[data-perf='low'] .nx-tile-wrap:hover .nx-tile-cover { transform: none; }
+
+/* v0.28.0: volume booster badge */
+.nx-boost-badge { height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.2px; color: #1a0f00; background: linear-gradient(135deg, #ffb347, #ff6a3d); box-shadow: 0 0 12px rgba(255, 120, 60, 0.45); animation: nx-pill-pop 260ms cubic-bezier(.34, 1.56, .64, 1); }
+.nx-boost-badge:hover { filter: brightness(1.1); }
+@media (max-width: 1040px) { .nx-boost-badge { display: none; } }
+
+/* The "Jump to now" button is centred with a transform; the generic press feedback (scale) replaced that transform and threw it to the right while pressed. */
+.nx-lyrics-jump:active { transform: translate3d(-50%, 0, 0) scale(0.95); }
+
+/* About page */
+.raag-about-version { display: inline-block; margin: 0 0 16px; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.4px; color: var(--accent-text, var(--text)); background: rgba(var(--accent-primary-rgb), 0.16); }
+.raag-about-facts { list-style: none; margin: 0 auto; padding: 0; display: grid; gap: 8px; max-width: 380px; text-align: left; }
+.raag-about-facts li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px; font-size: 13.5px; color: var(--text-muted); background: var(--surface); border: 1px solid var(--border); animation: nx-rise-in 420ms var(--ease-out) backwards; }
+.raag-about-facts li:nth-child(2) { animation-delay: 70ms; } .raag-about-facts li:nth-child(3) { animation-delay: 140ms; }
+.raag-about-facts svg { flex: none; color: var(--accent-text, var(--accent-primary)); }
+.raag-about-licences { margin: 20px auto 0; max-width: 440px; font-size: 12px; color: var(--text-muted); }
+.raag-about-licences summary { cursor: pointer; list-style: none; opacity: 0.8; }
+.raag-about-licences summary:hover { opacity: 1; }
+.raag-about-licences p { margin: 8px 0 0; line-height: 1.5; }
+:root[data-reduce-motion='true'] .raag-about-facts li, :root[data-perf='low'] .raag-about-facts li { animation: none; }
+
+/* Playlist cover: a fan of up to three album covers over the playlist's own gradient (front card = the first song with a picture). */
+.nx-pl-cover { position: relative; overflow: hidden; }
+.nx-pl-cover > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nx-pl-initial { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-brand, inherit); font-weight: 600; font-size: clamp(28px, 42%, 96px); color: rgba(255, 255, 255, 0.92); text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35); }
+.nx-pl-card { position: absolute; width: 68%; aspect-ratio: 1; border-radius: 7%; overflow: hidden; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38); transition: transform 320ms var(--ease-out), filter 320ms var(--ease-out); will-change: transform; }
+.nx-pl-card .nx-cover { width: 100%; height: 100%; border-radius: 0; }
+.nx-pl-card--front { left: 6%; bottom: 6%; z-index: 3; }
+.nx-pl-card--mid { left: 17%; bottom: 17%; z-index: 2; filter: brightness(0.78); }
+.nx-pl-card--back { left: 28%; bottom: 28%; z-index: 1; filter: brightness(0.58); }
+.nx-pl-cover[data-count='2'] .nx-pl-card--back { left: 22%; bottom: 22%; }
+@media (hover: hover) {
+  .nx-tile-wrap:hover .nx-pl-card--front { transform: translate3d(-3%, 3%, 0); }
+  .nx-tile-wrap:hover .nx-pl-card--mid { transform: translate3d(2%, -2%, 0) rotate(1.5deg); }
+  .nx-tile-wrap:hover .nx-pl-card--back { transform: translate3d(5%, -5%, 0) rotate(3deg); }
+}
+:root[data-reduce-motion='true'] .nx-pl-card, :root[data-perf='low'] .nx-pl-card { transition: none; transform: none !important; }
+
+/* Page banners (Albums, Artists, Genres, Playlists, Settings share the Songs look) */
+.nx-banner-id { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.nx-banner-icon { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff; background: var(--gradient-brand, var(--accent-primary)); box-shadow: 0 8px 22px rgba(var(--accent-primary-rgb), 0.38); animation: nx-pill-pop 420ms cubic-bezier(.34, 1.56, .64, 1) backwards; }
+.nx-banner-head .nx-songs-actions .nx-btn--primary { height: 44px; padding: 0 22px; border-radius: 999px; }
+@media (max-width: 560px) { .nx-banner-icon { width: 40px; height: 40px; border-radius: 12px; } }
+:root[data-reduce-motion='true'] .nx-banner-icon, :root[data-perf='low'] .nx-banner-icon { animation: none; }
+
+/* Backup & help */
+.nx-report { width: 100%; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; line-height: 1.5; resize: vertical; white-space: pre-wrap; }
+
+/* v0.28.0: the cover glides between the player bar and Now Playing (View Transitions); a new song's title slides in and its cover fades in. */
+::view-transition-group(np-cover) { animation-duration: 460ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); z-index: 100; }
+::view-transition-old(np-cover), ::view-transition-new(np-cover) { height: 100%; object-fit: cover; border-radius: 14px; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
+.nx-dock-meta, .nx-np-meta { animation: nx-track-in 380ms var(--ease-out) backwards; }
+@keyframes nx-track-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+.nx-dock .nx-cover img, .nx-np-cover-art .nx-cover img { animation: nx-fade 420ms var(--ease-out); }
+/* Skeleton while the library is loading */
+.nx-skeleton { position: relative; overflow: hidden; background: var(--surface); border-radius: 10px; }
+.nx-skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent); animation: nx-shimmer 1.4s ease-in-out infinite; }
+@keyframes nx-shimmer { to { transform: translateX(100%); } }
+:root[data-reduce-motion='true'] .nx-dock-meta, :root[data-reduce-motion='true'] .nx-np-meta, :root[data-perf='low'] .nx-dock-meta, :root[data-perf='low'] .nx-np-meta, :root[data-reduce-motion='true'] .nx-skeleton::after, :root[data-perf='low'] .nx-skeleton::after { animation: none; }
