@@ -985,6 +985,9 @@ test('8D: a player-bar button and the D key switch it, the orbit dot moves with 
   await window.locator('body').click({ position: { x: 5, y: 5 } });
   for (let i = 0; i < 5; i += 1) await window.keyboard.press('ArrowUp');
   await expect(window.getByTestId('player-boost')).toContainText('125%');
+  for (let i = 0; i < 25; i += 1) await window.keyboard.press('ArrowUp'); // past the top it stays at 200%, never falls back to 100%
+  await expect(window.getByTestId('player-boost')).toContainText('200%');
+  await expect(window.locator('.nx-hud-live')).toHaveText('Volume 200%');
   await app.close();
 });
 

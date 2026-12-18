@@ -54,3 +54,15 @@ describe('volume level (VLC style)', () => {
     expect(prefs.getState().volumeBoost).toBe(2);
   });
 });
+
+describe('volume at the top', () => {
+  it('pressing up at 200% stays at 200% and does not touch the element volume again', () => {
+    const { services, prefs, setVolume } = setup(1);
+    prefs.getState().setBoostWarningOff(true);
+    requestLevel(services, 200, true);
+    setVolume.mockClear();
+    requestLevel(services, 205, true);
+    expect(prefs.getState().volumeBoost).toBe(2);
+    expect(setVolume).not.toHaveBeenCalled();
+  });
+});

@@ -36,11 +36,11 @@ export function requestLevel(services: Needs, target: number, stepwise: boolean)
     return;
   }
   const apply = (): void => {
-    playback.getState().setVolume(1);
+    if (playback.getState().engine.volume !== 1) playback.getState().setVolume(1); // (setting 1 again would be reported as hitting the limit)
     prefs.getState().setVolumeBoost(level / 100);
   };
   if (allowedThisRun || prefs.getState().boostWarningOff) { apply(); return; }
-  if (now < 100) playback.getState().setVolume(1);
+  if (now < 100 && playback.getState().engine.volume !== 1) playback.getState().setVolume(1);
   ui.getState().openModal({
     kind: 'confirm',
     title: 'Louder than 100%?',

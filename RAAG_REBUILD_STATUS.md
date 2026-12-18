@@ -1237,3 +1237,7 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - `app/volume-level.ts` (`requestLevel`, `currentLevel`): one 0-200 scale for keys and the slider. Stepping up stops at exactly 100; the next step opens the confirm dialog (new `rememberLabel` checkbox on the confirm modal -> pref `boostWarningOff`; once answered it is not asked again during that run). Above 100 = element volume 1 + booster gain (never restored at startup). Settings > Playback has "Warn before going above 100%".
 - The on-screen volume display announces the booster level; its bar is capped at full.
 - **Verified (Linux, automated):** unit tests (`volume-level.test.ts`), e2e (arrow keys to 125%, warning on cancel, HUD test updated). **Not verified:** loudness / limiter on real speakers.
+
+## Phase 36 - v0.28.3 (fix)
+
+- Up-arrow at 200% showed/seemed to return to 100%: `requestLevel` called `setVolume(1)` again, which the playback store counts as a limit hit and the on-screen display then announced the plain element volume. Now it skips the redundant call and the display reports `max(volume, booster)`. Tests: unit + e2e (25 more presses stay at 200%).

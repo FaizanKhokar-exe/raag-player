@@ -58,7 +58,7 @@ export function Hud() {
       const draggingSlider = document.querySelector('.nx-volume:active') !== null;
       if (e.volume !== b.volume && !draggingSlider) show({ kind: 'volume', level: e.volume, muted: e.muted, delta: e.volume - b.volume });
       else if (e.muted !== b.muted) show({ kind: 'volume', level: e.volume, muted: e.muted, delta: 0 });
-      else if (state.volumeLimitHits !== before.volumeLimitHits && !draggingSlider) show({ kind: 'volume', level: e.volume, muted: e.muted, delta: 0 });
+      else if (state.volumeLimitHits !== before.volumeLimitHits && !draggingSlider) show({ kind: 'volume', level: Math.max(e.volume, prefs.getState().volumeBoost), muted: e.muted, delta: 0 });
       // Play / pause is announced only when the listener did it: not while a source is loading, not when the track changed, and not
       // when the song simply played to its end (the element reports `pause` just before `ended`).
       else if (e.playing !== b.playing && e.loaded && b.loaded && !e.buffering && state.session?.current === before.session?.current && !(e.ended && !e.playing)) show({ kind: 'action', icon: e.playing ? 'play' : 'pause', label: e.playing ? 'Play' : 'Pause', on: e.playing });
