@@ -8,17 +8,32 @@ import { useNowPlaying } from './NowPlayingStoreProvider.js';
  * (seeded by the title, so a track always gets the same picture). The `<img>` is keyed by the image
  * itself, so a new track can never keep the previous cover. `size` is a px number or any CSS length.
  */
-export function Artwork({ size, title, seed, round = false }: { size: number | string; title: string | undefined; seed?: string | undefined; round?: boolean }) {
+/**
+ * The picture to show right now. While the next song's picture is still loading the previous one stays, so changing songs
+ * never flashes a placeholder in between; it is dropped the moment the new song is known to have none (or none left).
+ */
+export function useHeldArtwork(): { readonly url: string | undefined; readonly held: boolean } {
   const status = useNowPlaying((s) => s.artwork.status);
   const dataUrl = useNowPlaying((s) => s.artwork.dataUrl);
+  const [last, setLast] = useState<string | undefined>(undefined);
+  const fresh = status === 'found' && dataUrl !== undefined ? dataUrl : undefined;
+  if (fresh !== undefined && fresh !== last) setLast(fresh);
+  else if (fresh === undefined && status !== 'loading' && last !== undefined) setLast(undefined);
+  if (fresh !== undefined) return { url: fresh, held: false };
+  return status === 'loading' && last !== undefined ? { url: last, held: true } : { url: undefined, held: false };
+}
+
+export function Artwork({ size, title, seed, round = false }: { size: number | string; title: string | undefined; seed?: string | undefined; round?: boolean }) {
+  const status = useNowPlaying((s) => s.artwork.status);
+  const { url: dataUrl, held } = useHeldArtwork();
   const [failedUrl, setFailedUrl] = useState<string | undefined>(undefined);
 
-  const showImage = status === 'found' && dataUrl !== undefined && dataUrl !== failedUrl;
+  const showImage = dataUrl !== undefined && dataUrl !== failedUrl;
   const px = typeof size === 'number' ? size : undefined;
   return (
     <div
       data-testid="artwork"
-      data-state={showImage ? 'image' : status === 'loading' ? 'loading' : 'fallback'}
+      data-state={held ? 'loading' : showImage ? 'image' : status === 'loading' ? 'loading' : 'fallback'}
       style={{
         width: size,
         height: size,

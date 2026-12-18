@@ -10,17 +10,19 @@ import { useServices } from './services.js';
  * the track has none, or the image fails to decode - a deterministic generated cover fills the space, so a grid never
  * shows empty boxes. `seed` keeps that fallback stable per album / artist.
  */
-type CoverProps = { trackId: string | undefined; seed: string; size?: ThumbnailSizeDto; round?: boolean; className?: string; label?: string };
+type CoverProps = { trackId: string | undefined; seed: string; size?: ThumbnailSizeDto; round?: boolean; className?: string; label?: string; hold?: boolean };
 
 export function Cover(props: CoverProps) {
   const { thumbnails } = useServices();
   // A cover attached by hand (or a library change) clears the cache: every cover on screen asks again.
   const revision = useSyncExternalStore(thumbnails.subscribe, thumbnails.revision);
   // Keyed by what is shown, so a recycled row starts fresh instead of resetting state inside an effect.
-  return <CoverInner key={`${props.trackId ?? ''}|${props.size ?? 'sm'}|${revision}`} {...props} />;
+  // `hold` (the player bar): the picture of the previous song stays until the next one has arrived, so no placeholder flashes between songs.
+  const [shown, setShown] = useState<string | undefined>(undefined);
+  return <CoverInner key={`${props.trackId ?? ''}|${props.size ?? 'sm'}|${revision}`} {...props} previous={props.hold === true ? shown : undefined} onShown={props.hold === true ? setShown : undefined} />;
 }
 
-function CoverInner({ trackId, seed, size = 'sm', round = false, className, label }: CoverProps) {
+function CoverInner({ trackId, seed, size = 'sm', round = false, className, label, previous, onShown }: CoverProps & { previous?: string | undefined; onShown?: ((url: string | undefined) => void) | undefined }) {
   const { thumbnails } = useServices();
   const host = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<ThumbnailState | undefined>(() => (trackId === undefined ? { status: 'none' } : thumbnails.peek(trackId, size)));
@@ -54,9 +56,16 @@ function CoverInner({ trackId, seed, size = 'sm', round = false, className, labe
   }, [thumbnails, trackId, size]);
 
   const url = state?.status === 'found' && state.url !== broken ? state.url : undefined;
+  const loading = state === undefined;
+  useEffect(() => {
+    if (onShown === undefined) return;
+    if (url !== undefined) onShown(url);
+    else if (!loading) onShown(undefined);
+  }, [onShown, url, loading]);
+  const heldUrl = url === undefined && loading ? previous : undefined;
   return (
     <div ref={host} className={`nx-cover${round ? ' nx-cover--round' : ''}${className === undefined ? '' : ` ${className}`}`} data-testid="cover" data-state={url === undefined ? (state === undefined ? 'loading' : 'fallback') : 'image'}>
-      {url === undefined ? <GeneratedCover seed={seed} rounded={0} /> : <img key={url} src={url} alt={label ?? ''} draggable={false} decoding="async" onError={() => setBroken(url)} />}
+      {heldUrl !== undefined ? <img src={heldUrl} alt={label ?? ''} draggable={false} decoding="async" /> : url === undefined ? <GeneratedCover seed={seed} rounded={0} /> : <img key={url} src={url} alt={label ?? ''} draggable={false} decoding="async" onError={() => setBroken(url)} />}
     </div>
   );
 }

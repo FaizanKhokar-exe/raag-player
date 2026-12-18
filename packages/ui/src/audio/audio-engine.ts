@@ -83,6 +83,9 @@ export interface ParamLike {
   value: number;
   setTargetAtTime?(target: number, start: number, timeConstant: number): unknown;
 }
+/** The HRTF panner takes about 5 dB out of the music (it also sums the two channels); this brings 8D back to the level of the plain song. */
+const SPATIAL_MAKEUP = 1.9;
+
 export interface PannerLike extends AudioNodeLike {
   panningModel: string;
   distanceModel: string;
@@ -244,8 +247,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
   function applyBoost(): void {
     if (boostGain === undefined || limiter === undefined || context === undefined) return;
-    const boosting = boostFactor > 1.001;
-    ease(context, boostGain.gain, boostFactor, 0.03);
+    const boosting = boostFactor > 1.001 || spatial.enabled; // 8D is made up for in level (below), so the same limiter guards it
+    ease(context, boostGain.gain, Math.max(1, boostFactor), 0.03);
     // A real limiter only while boosting: threshold just under full scale, hard knee, fast attack. At 1x: ratio 1 = does nothing.
     limiter.threshold.value = boosting ? -1.5 : 0;
     limiter.knee.value = 0;
@@ -266,7 +269,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     graph.cosine.frequency.value = frequency;
     ease(context, graph.xGain.gain, (spatial.direction === 'counter' ? -1 : 1) * ORBIT_RADIUS * swingFor(spatial.width));
     ease(context, graph.roomGain.gain, spatial.enabled ? spatial.room * 0.55 : 0, 0.08);
-    ease(context, graph.wet.gain, spatial.enabled ? 1 : 0, 0.06);
+    ease(context, graph.wet.gain, spatial.enabled ? SPATIAL_MAKEUP : 0, 0.06);
+    applyBoost();
     ease(context, graph.dry.gain, spatial.enabled ? 0 : 1, 0.06);
     if (spatialTimer !== undefined) clearTimeout(spatialTimer);
     if (spatial.enabled && !graph.linked) {

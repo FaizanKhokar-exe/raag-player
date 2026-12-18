@@ -12,6 +12,9 @@ import { Cover } from './Cover.js';
 import { SeekBar } from './SeekBar.js';
 import { useAudioControls, usePrefs, useServices, useUi } from './services.js';
 
+/** Asked once per run of the app: after the warning the slider may go up to 200%. */
+let boostAllowed = false;
+
 /** The player bar. Opaque (never see-through over the content), always the same height, every control a real button. */
 export function Dock() {
   const { prefs, playback, collections, ui, audioControls, thumbnails } = useServices();
@@ -41,6 +44,27 @@ export function Dock() {
   const npOpen = useUi((s) => s.nowPlayingOpen);
   const sleepButton = useRef<HTMLButtonElement | null>(null);
 
+  // One slider like VLC's: 0-100 is the normal volume, 100-200 is the booster (behind a limiter), reached only after a short warning.
+  const shown = boost > 1 ? Math.round(boost * 100) : Math.round((muted ? 0 : volume) * 100);
+  const setLevel = (level: number): void => {
+    if (level <= 100) {
+      if (boost > 1) prefs.getState().setVolumeBoost(1);
+      playback.getState().setVolume(level / 100);
+      return;
+    }
+    const apply = (): void => { playback.getState().setVolume(1); prefs.getState().setVolumeBoost(level / 100); };
+    if (boostAllowed) { apply(); return; }
+    playback.getState().setVolume(1);
+    ui.getState().openModal({
+      kind: 'confirm',
+      title: 'Go louder than 100%?',
+      body: 'Above 100% the music is louder than it was recorded. That can hurt your hearing and harm speakers or earphones. Raise it slowly.',
+      confirmLabel: 'Allow up to 200%',
+      danger: true,
+      onConfirm: () => { boostAllowed = true; apply(); },
+    });
+  };
+
   const track = current?.track;
   const act = playback.getState();
   const anchorOf = (button: HTMLButtonElement | null) => {
@@ -69,7 +93,7 @@ export function Dock() {
         ) : (
           <>
             <button type="button" className="nx-icon-btn" style={{ width: 58, height: 58, borderRadius: 12, padding: 0, viewTransitionName: npOpen ? undefined : 'np-cover' }} aria-label="Open Now Playing" onClick={() => withViewTransition(() => ui.getState().openNowPlaying('full'))}>
-              <Cover trackId={track.id} seed={track.album ?? track.title} size="sm" label="" className="" />
+              <Cover trackId={track.id} seed={track.album ?? track.title} size="sm" label="" className="" hold />
             </button>
             <div className="nx-dock-meta" key={track.id}>
               <span className="nx-dock-title nx-ellipsis nx-text" dir="auto" data-testid="player-title">{track.title}</span>
@@ -105,12 +129,12 @@ export function Dock() {
       </div>
 
       <div className="nx-dock-right">
-        {dockSpectrum && !npOpen && (
+        {dockSpectrum && (
           <div className="nx-dock-spectrum" data-testid="dock-spectrum">
-            <Spectrum style={visualizer} bars={16} />
+            {!npOpen && <Spectrum style={visualizer} bars={16} />}
           </div>
         )}
-        <LyricsBadge />
+        <div className="nx-dock-lrc-slot"><LyricsBadge /></div>
         <button ref={coverButton} type="button" className="nx-icon-btn" aria-label="Cover picture" data-testid="player-cover-menu" disabled={track === undefined} data-active={customCover} onClick={() => {
           const rect = anchorOf(coverButton.current);
           const refresh = (): void => thumbnails.clear();
@@ -147,17 +171,20 @@ export function Dock() {
           className="nx-range nx-volume"
           aria-label="Volume" data-keys="↑ / ↓"
           data-testid="player-volume"
+          data-boost={boost > 1}
           min={0}
-          max={100}
-          value={Math.round((muted ? 0 : volume) * 100)}
-          style={{ ['--fill' as string]: `${Math.round((muted ? 0 : volume) * 100)}%` }}
-          onChange={(event) => act.setVolume(Number(event.currentTarget.value) / 100)}
+          max={200}
+          value={shown}
+          style={{ ['--fill' as string]: `${shown / 2}%` }}
+          onChange={(event) => setLevel(Number(event.currentTarget.value))}
         />
-        {boost > 1 && (
-          <button type="button" className="nx-boost-badge" data-testid="player-boost" aria-label={`Volume booster ${Math.round(boost * 100)}%. Click to switch it off`} data-tip="Volume booster is on. Click to switch it off." onClick={() => prefs.getState().setVolumeBoost(1)}>
-            +{Math.round((boost - 1) * 100)}%
-          </button>
-        )}
+        <span className="nx-boost-slot">
+          {boost > 1 && (
+            <button type="button" className="nx-boost-badge" data-testid="player-boost" aria-label={`Volume ${Math.round(boost * 100)}%. Click to go back to 100%`} data-tip="Louder than the original. Click to go back to 100%." onClick={() => prefs.getState().setVolumeBoost(1)}>
+              {Math.round(boost * 100)}%
+            </button>
+          )}
+        </span>
         <button type="button" className="nx-icon-btn" aria-label="Open Now Playing" disabled={track === undefined} onClick={() => { audioControls.getState().activateEngine(); ui.getState().openNowPlaying('full'); }}>
           <Icon name="expand" size={18} />
         </button>

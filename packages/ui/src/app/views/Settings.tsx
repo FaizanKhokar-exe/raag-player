@@ -269,7 +269,7 @@ export function SettingsView() {
   const [active, setActiveState] = useState<SectionId>(rememberedSection);
   const setActive = (id: SectionId): void => { rememberSection(id); setActiveState(id); };
   const updateReady = useUpdates((u) => u.status.state === 'available' || u.status.state === 'ready');
-  const { theme, prefs, wallpaper: wallpaperStore, library, collections, ui } = useServices();
+  const { theme, prefs, wallpaper: wallpaperStore, library, collections } = useServices();
   const actions = useActions();
   const mode = useStore(theme, (s) => s.mode);
   const accent = useStore(theme, (s) => s.accent);
@@ -363,22 +363,6 @@ export function SettingsView() {
         <EqualizerPanel />
         <h3 className="nx-h3" style={{ margin: '18px 0 8px' }}>8D audio</h3>
         <SpatialPanel />
-        <Setting title="Volume booster" hint="Plays louder than the original, like VLC's over-100% volume. A limiter keeps peaks from crackling.">
-          <Chips<string> label="Volume booster" value={String(p.volumeBoost)} options={[{ id: '1', label: 'Off' }, { id: '1.25', label: '125%' }, { id: '1.5', label: '150%' }, { id: '2', label: '200%' }]} onChange={(v) => {
-            const next = Number(v);
-            const risky = next > 1 && (p.volumeBoost <= 1 || next >= 2);
-            if (!risky) { prefs.getState().setVolumeBoost(next); return; }
-            ui.getState().openModal({
-              kind: 'confirm',
-              title: `Boost the volume to ${Math.round(next * 100)}%?`,
-              body: 'This makes music louder than it was recorded. Very loud sound can hurt your hearing and damage speakers or earphones, and quiet songs can sound harsh. Turn your computer volume down first, then raise it slowly. You can switch the booster off at any time here or from the badge next to the volume slider.',
-              confirmLabel: 'Boost it',
-              danger: true,
-              onConfirm: () => prefs.getState().setVolumeBoost(next),
-            });
-          }} />
-        </Setting>
-        {p.volumeBoost > 1 && <p className="nx-banner" role="status" data-testid="boost-warning" style={{ margin: 0 }}><span>Booster is on ({Math.round(p.volumeBoost * 100)}%). Very loud sound can damage hearing and speakers.</span></p>}
         <Setting title="Playback speed" hint="Pitch stays natural.">
           <Chips label="Playback speed" value={String(p.speed)} options={SPEEDS.map((s) => ({ id: String(s), label: s === 1 ? 'Normal' : `${s}×` }))} onChange={(value) => prefs.getState().setSpeed(Number(value))} />
         </Setting>

@@ -969,17 +969,41 @@ test('8D: a player-bar button and the D key switch it, the orbit dot moves with 
   const first = await place();
   await expect.poll(place, { timeout: 8_000 }).not.toBe(first);
 
-  // Volume booster: asks first (nothing changes on "Cancel"), then shows a badge in the player bar that switches it off.
-  await window.getByRole('button', { name: '150%' }).click();
+  // Volume booster lives on the volume slider: 0-100 normal, above 100 asks once, then goes up to 200 with a badge in the bar.
+  const slider = window.getByTestId('player-volume');
+  await slider.focus();
+  await slider.evaluate((el) => { const input = el as HTMLInputElement; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!; set.call(input, '150'); input.dispatchEvent(new Event('input', { bubbles: true })); });
   await expect(window.getByTestId('dialog')).toContainText('hurt your hearing');
   await window.getByTestId('dialog').getByRole('button', { name: /cancel/i }).click();
   await expect(window.getByTestId('player-boost')).toHaveCount(0);
-  await window.getByRole('button', { name: '150%' }).click();
-  await window.getByTestId('dialog').getByRole('button', { name: 'Boost it' }).click();
-  await expect(window.getByTestId('boost-warning')).toBeVisible();
-  await expect(window.getByTestId('player-boost')).toContainText('+50%');
+  await slider.evaluate((el) => { const input = el as HTMLInputElement; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!; set.call(input, '150'); input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await window.getByTestId('dialog').getByRole('button', { name: 'Allow up to 200%' }).click();
+  await expect(window.getByTestId('player-boost')).toContainText('150%');
   await window.getByTestId('player-boost').click();
   await expect(window.getByTestId('player-boost')).toHaveCount(0);
+  await app.close();
+});
+
+test('fullscreen: F toggles it, Esc closes Now Playing but never leaves fullscreen; the player bar keeps every control where it is from song to song', async () => {
+  const { app, window } = await openApp();
+  await rowFor(window, 'Alpha').locator('.nx-row-title').click();
+  await waitPlaying(window);
+  const spots = async (): Promise<number[]> => Promise.all(['player-shuffle', 'player-play', 'player-lyrics', 'player-eq', 'player-8d', 'player-mute', 'player-volume'].map(async (id) => Math.round((await window.getByTestId(id).boundingBox())?.x ?? -1)));
+  const before = await spots();
+  await rowFor(window, 'Bravo').locator('.nx-row-title').click();
+  await expect(window.getByTestId('player-title')).toContainText('Bravo');
+  await window.waitForTimeout(600);
+  expect(await spots()).toEqual(before);
+  await window.getByRole('button', { name: 'Open Now Playing' }).first().click();
+  await expect(window.getByTestId('now-playing')).toBeVisible();
+  await window.keyboard.press('f');
+  await expect.poll(() => window.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await window.keyboard.press('Escape');
+  await expect(window.getByTestId('now-playing')).toHaveCount(0, { timeout: 5_000 });
+  await window.waitForTimeout(500);
+  expect(await window.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await window.keyboard.press('f');
+  await expect.poll(() => window.evaluate(() => document.fullscreenElement !== null)).toBe(false);
   await app.close();
 });
 
@@ -1143,6 +1167,7 @@ test('Lyrics: "Jump to now" stays hidden while following, shows after scrolling 
   await expect(jump).toHaveAttribute('data-show', 'true', { timeout: 5_000 });
   // Pressed (mouse held down) it must stay put: the press feedback once threw it to the right.
   await expect.poll(async () => (await jump.boundingBox())?.width ?? 0).toBeGreaterThan(40);
+  await window.waitForTimeout(700); // the button finishes sliding in
   const resting = await jump.boundingBox();
   await jump.hover();
   await window.mouse.down();

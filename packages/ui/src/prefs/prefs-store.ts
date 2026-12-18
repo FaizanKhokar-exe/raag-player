@@ -212,7 +212,7 @@ function sanitize(raw: unknown): Prefs {
   return {
     sidebarCollapsed: p.sidebarCollapsed === true,
     eqEnabled: p.eqEnabled === true,
-    volumeBoost: typeof p.volumeBoost === 'number' && Number.isFinite(p.volumeBoost) ? Math.min(2, Math.max(1, Math.round(p.volumeBoost * 100) / 100)) : 1,
+    volumeBoost: 1, // never restored: a loud boost must be chosen again each time the app starts
     eqGains: gains,
     eqCustom: sanitizeCustom(p.eqCustom),
     spatial: sanitizeSpatial(p.spatial),

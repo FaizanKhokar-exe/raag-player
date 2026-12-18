@@ -134,6 +134,16 @@ export function createElectronShell(options: ElectronShellOptions): AppShell {
     applyWindowPolicy(mainWindow.webContents, { appUrl: location.url, openExternal: (url) => shell.openExternal(url), log });
     mainWindow.webContents.session.setPermissionRequestHandler((_contents, permission, callback, details) => callback(permission === 'fullscreen' && isAppPage(details.requestingUrl, location.url)));
     mainWindow.webContents.session.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => permission === 'fullscreen' && isAppPage(details.requestingUrl ?? requestingOrigin, location.url));
+    // Esc never leaves fullscreen (only F / F11 / double-click do): while the page is fullscreen the key is kept from the browser's own
+    // "exit fullscreen" handling and handed to the page as an ordinary Escape, which closes Now Playing, a menu or a dialog.
+    let htmlFullscreen = false;
+    mainWindow.webContents.on('enter-html-full-screen', () => { htmlFullscreen = true; });
+    mainWindow.webContents.on('leave-html-full-screen', () => { htmlFullscreen = false; });
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      if (!htmlFullscreen || input.key !== 'Escape') return;
+      event.preventDefault();
+      if (input.type === 'keyDown') void mainWindow.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))").catch(() => undefined);
+    });
     mainWindow.webContents.on('render-process-gone', (_event, details) => log(`[raag] the window's renderer process ended (${details.reason}, exit code ${details.exitCode}).`, undefined));
 
     // A load that fails (the window was closed while loading, the file is missing) is logged, never an unhandled rejection.

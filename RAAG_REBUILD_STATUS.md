@@ -1213,7 +1213,7 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 
 - **Removed:** script fonts (see Phase 32).
 - **8D:** `engine.spatialPose()` returns the orbit position from the same phase the panner uses (latency-corrected); the panel dot/trail is rAF-driven from it. Shortcuts `D` (8D) and `E` (equalizer) with notices; player-bar button `player-8d`.
-- **Volume booster:** `setBoost(1..2)` -> gain -> DynamicsCompressor limiter (-1.5 dB, ratio 20) before the destination; pref `volumeBoost`; Settings > Playback chips Off/125/150/200% with a hearing-safety confirm (from Off, or to 200%) and warning banner; dock badge `player-boost` (click = off).
+- **Volume booster:** `setBoost(1..2)` -> gain -> DynamicsCompressor limiter (-1.5 dB, ratio 20) before the destination; pref `volumeBoost`; (v0.28.1: now ON the dock volume slider, 0-200, one hearing-safety confirm per app run when first going above 100; no Settings chips; never restored at startup) dock badge `player-boost` (click = back to 100%).
 - **Backup/restore:** `library-backup.ts` (consistent `connection.backup()`, validation, staged restore applied at next start before the DB opens; current DB kept as `raag.db.before-restore-*`). Channels `backup:export`, `backup:import`, `support:report`, `support:openLogFolder` (`support-ipc.ts`, `register-support-ipc.ts`). Not in the backup: settings/theme/wallpaper (localStorage), music files.
 - **Crash log:** `crash-log.ts` -> `<userData>/logs/raag-errors.log` (256 KB cap, 1 rotation, home path scrubbed); uncaughtException/unhandledRejection recorded; "Report a problem" builds a copyable text with version/OS and no song names. Nothing is sent anywhere.
 - **Playlist cover:** `PlaylistCover` fan of up to 3 distinct-album covers over the generated gradient; `pickCoverTrackIds` = one artwork track per album, max 3.
@@ -1221,3 +1221,13 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - **Animations:** `view-transition.ts` shared cover glide dock <-> Now Playing (fallback when unsupported / reduce-motion / low perf); track-change fade/slide of titles and cover.
 - **Fix:** "Jump to now" jumped right while pressed (`:active` scale overrode its centring transform).
 - **Verified (Linux, automated):** eslint, `tsc -b`, all unit suites (2682+ passing), build, e2e 124/124. **Not verified:** how 8D sounds on headphones, booster loudness/limiter on real hardware, glide feel, backup restore swap on Windows, Windows upgrade, perf unmeasured.
+
+## Phase 34 - v0.28.1 (player-bar layout, no placeholder flash, 8D level, fullscreen keys, booster on the slider)
+
+- **Dock:** fixed-width slots (`.nx-dock-spectrum` always reserved when enabled, `.nx-dock-lrc-slot` 64 px, `.nx-boost-slot` 46 px) so every control keeps its x position whatever the song (lyrics found/none/loading, booster on/off).
+- **No placeholders between songs:** `Cover hold` (dock) and `useHeldArtwork` (Now Playing cover + backdrop) keep the previous picture until the next one is ready; "Loading lyrics…" appears only after 450 ms.
+- **8D level:** wet gain `SPATIAL_MAKEUP = 1.9`; the limiter is engaged while 8D is on.
+- **Fullscreen:** main process `before-input-event` swallows Esc while the page is in HTML fullscreen and re-dispatches it to the page (closes Now Playing / menus); F / F11 / double-click toggle fullscreen.
+- **Volume booster:** one slider 0-200 (see Phase 33).
+- **Fix:** `.nx-lyrics-jump` pressed state beat by `.nx-btn:active:not(:disabled)` (specificity) -> fixed.
+- **Verified (Linux, automated):** eslint, tsc -b, unit tests, build, e2e (new test: control x-positions identical across songs). **Not verified:** that a physical Esc keypress no longer leaves fullscreen on Windows (the test's synthetic key does not exercise the hook), 8D loudness by ear, perf.

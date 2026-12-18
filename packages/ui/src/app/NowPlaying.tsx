@@ -2,8 +2,7 @@ import { withViewTransition } from './view-transition.js';
 import { HeartButton } from './parts.js';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { useNowPlaying } from '../nowplaying/NowPlayingStoreProvider.js';
-import { Artwork } from '../nowplaying/Artwork.js';
+import { Artwork, useHeldArtwork } from '../nowplaying/Artwork.js';
 import { usePlaybackStore } from '../playback/PlaybackStoreProvider.js';
 import { Icon, type IconName } from '../theme/Icon.js';
 import { LyricsParticles } from '../visuals/LyricsParticles.js';
@@ -104,7 +103,7 @@ function NowPlayingLayer({ closing }: { closing: boolean }) {
   const canNext = usePlaybackStore((s) => s.session?.canNext ?? false);
   const playing = usePlaybackStore((s) => s.engine.playing);
   const queueOpen = usePlaybackStore((s) => s.queue.open);
-  const artwork = useNowPlaying((s) => s.artwork);
+  const held = useHeldArtwork();
   const favorite = useStore(collections, (s) => (track === undefined ? false : s.favoriteIds.has(track.id)));
   const reduceMotion = useStore(theme, (s) => s.reduceMotion);
   const visualizer = usePrefs((s) => s.visualizer);
@@ -121,8 +120,8 @@ function NowPlayingLayer({ closing }: { closing: boolean }) {
   return (
     <div ref={root} className="nx-np" data-layout={layout} data-closing={closing ? 'true' : undefined} inert={closing || undefined} data-testid="now-playing" role="dialog" aria-modal="true" aria-label="Now Playing">
       <div className="nx-np-bg" aria-hidden="true">
-        {artwork.status === 'found' && artwork.dataUrl !== undefined ? (
-          <div key={artwork.dataUrl} className="nx-np-art" data-testid="np-backdrop" style={{ backgroundImage: `url("${artwork.dataUrl}")`, animation: 'nx-fade 700ms var(--ease-out)' }} />
+        {held.url !== undefined ? (
+          <div key={held.url} className="nx-np-art" data-testid="np-backdrop" style={{ backgroundImage: `url("${held.url}")`, animation: 'nx-fade 700ms var(--ease-out)' }} />
         ) : (
           <div className="nx-np-art nx-np-art--fallback" data-testid="np-backdrop" />
         )}
