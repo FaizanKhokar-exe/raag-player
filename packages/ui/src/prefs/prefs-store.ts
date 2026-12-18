@@ -79,6 +79,8 @@ export interface Prefs {
   readonly trackFadeSec: number;
   /** The sleep timer lowers the volume over its last 20 seconds instead of stopping abruptly. */
   readonly sleepFade: boolean;
+  /** The person chose "don't show again" on the warning that comes before going above 100% volume. */
+  readonly boostWarningOff: boolean;
   /** Ask GitHub once after launch whether a newer version exists (the only network use besides lyrics search). */
   readonly autoUpdateCheck: boolean;
   readonly shortcutOverrides: ShortcutOverrides;
@@ -88,6 +90,7 @@ export interface PrefsActions {
   setSidebarCollapsed(value: boolean): void;
   setEqEnabled(value: boolean): void;
   setVolumeBoost(value: number): void;
+  setBoostWarningOff(value: boolean): void;
   setEqGains(gains: readonly number[]): void;
   setEqBand(index: number, db: number): void;
   /** Saves the current sliders under a name (a new preset, or replaces one with the same name). `false` when the name is empty or the list is full. */
@@ -155,6 +158,7 @@ export const DEFAULT_PREFS: Prefs = {
   beatOffsetMs: 0,
   trackFadeSec: 0,
   sleepFade: true,
+  boostWarningOff: false,
   autoUpdateCheck: true,
   shortcutOverrides: {},
 };
@@ -239,6 +243,7 @@ function sanitize(raw: unknown): Prefs {
     beatOffsetMs: num(p.beatOffsetMs, 0, BEAT_OFFSET_RANGE.min, BEAT_OFFSET_RANGE.max),
     trackFadeSec: typeof p.trackFadeSec === 'number' && (TRACK_FADE_SECONDS as readonly number[]).includes(p.trackFadeSec) ? p.trackFadeSec : 0,
     sleepFade: typeof p.sleepFade === 'boolean' ? p.sleepFade : DEFAULT_PREFS.sleepFade,
+    boostWarningOff: p.boostWarningOff === true,
     autoUpdateCheck: typeof p.autoUpdateCheck === 'boolean' ? p.autoUpdateCheck : DEFAULT_PREFS.autoUpdateCheck,
     shortcutOverrides: sanitizeOverrides(p.shortcutOverrides),
   };
@@ -301,6 +306,7 @@ export function createPrefsStore(storage: StorageLike | undefined = defaultStora
     setBeatOffsetMs: (value) => set({ beatOffsetMs: Math.round(Math.min(BEAT_OFFSET_RANGE.max, Math.max(BEAT_OFFSET_RANGE.min, Number.isFinite(value) ? value : 0))) }),
     setTrackFadeSec: (value) => set({ trackFadeSec: (TRACK_FADE_SECONDS as readonly number[]).includes(value) ? value : 0 }),
     setSleepFade: (sleepFade) => set({ sleepFade }),
+    setBoostWarningOff: (boostWarningOff) => set({ boostWarningOff }),
     setAutoUpdateCheck: (autoUpdateCheck) => set({ autoUpdateCheck }),
     setShortcut: (action, key) => {
       const next = { ...get().shortcutOverrides };
@@ -341,6 +347,7 @@ export function createPrefsStore(storage: StorageLike | undefined = defaultStora
         beatOffsetMs: s.beatOffsetMs,
         trackFadeSec: s.trackFadeSec,
         sleepFade: s.sleepFade,
+        boostWarningOff: s.boostWarningOff,
         autoUpdateCheck: s.autoUpdateCheck,
         shortcutOverrides: s.shortcutOverrides,
       };

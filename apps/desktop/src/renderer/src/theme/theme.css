@@ -1097,3 +1097,4 @@ input, textarea, [contenteditable='true'], [data-selectable] { user-select: text
 @keyframes nx-shimmer { to { transform: translateX(100%); } }
 :root[data-reduce-motion='true'] .nx-dock-meta, :root[data-reduce-motion='true'] .nx-np-meta, :root[data-perf='low'] .nx-dock-meta, :root[data-perf='low'] .nx-np-meta, :root[data-reduce-motion='true'] .nx-skeleton::after, :root[data-perf='low'] .nx-skeleton::after { animation: none; }
 input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnable-track, input[type='range'].nx-range.nx-volume[data-boost='true']:hover::-webkit-slider-runnable-track { background: linear-gradient(90deg, #ff8a4d var(--fill), var(--surface-strong) var(--fill)); }
+.nx-remember { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); margin-top: 12px; cursor: pointer; }

@@ -1,3 +1,4 @@
+import { currentLevel, requestLevel } from './volume-level.js';
 import { withViewTransition } from './view-transition.js';
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { useStore } from 'zustand';
@@ -137,7 +138,7 @@ function AppEffects() {
         case 'next': event.preventDefault(); void p.next(); return;
         case 'previous': event.preventDefault(); void p.previous(); return;
         case 'seek': if (ownControl || state.session?.current === undefined) return; event.preventDefault(); p.seekMs(Math.max(0, state.positionStore.getState().positionMs + action.deltaSeconds * 1000)); return;
-        case 'volume': if (ownControl || inList) return; event.preventDefault(); p.setVolume(Math.min(1, Math.max(0, Math.round((state.engine.volume + action.delta) * 100) / 100))); return;
+        case 'volume': if (ownControl || inList) return; event.preventDefault(); requestLevel({ playback, prefs, ui }, currentLevel({ playback, prefs, ui }) + Math.round(action.delta * 100), true); return;
         case 'seekPercent': { const duration = state.engine.durationMs; if (duration === undefined || state.session?.current === undefined) return; p.seekMs(Math.round((duration * action.percent) / 100)); return; }
         case 'mute': p.toggleMute(); return;
         case 'shuffle': void p.setShuffle(!(state.session?.shuffle ?? false)); return;

@@ -370,6 +370,7 @@ export function SettingsView() {
         <Setting title="Fade between songs" hint="Fades out at the end of a song and in at the start of the next (songs under about 20 s are left alone).">
           <Chips<string> label="Fade between songs" value={String(p.trackFadeSec)} onChange={(v) => prefs.getState().setTrackFadeSec(Number(v))} options={[{ id: '0', label: 'Off' }, { id: '2', label: '2 s' }, { id: '4', label: '4 s' }, { id: '6', label: '6 s' }]} />
         </Setting>
+        <Setting title="Warn before going above 100%" hint="The volume goes up to 200% with the arrow keys or the slider. A short hearing warning comes first."><Switch label="Warn before going above 100%" checked={p.boostWarningOff !== true} onChange={(value) => prefs.getState().setBoostWarningOff(!value)} /></Setting>
         <Setting title="Gentle sleep timer" hint="Lowers the volume over the last 20 seconds before the sleep timer stops the music."><Switch label="Gentle sleep timer" checked={p.sleepFade} onChange={(v) => prefs.getState().setSleepFade(v)} /></Setting>
       </section>
       </>

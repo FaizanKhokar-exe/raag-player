@@ -7,7 +7,7 @@ left off).
 
 Everything stays on your machine. See [Privacy and data](#privacy-and-data).
 
-> **Release status (read this first).** Version 0.28.1 (live 8D orbit + D shortcut, volume booster on the volume slider with a safety warning, library backup/restore, problem report, playlist cover stack, fixed player-bar layout, no placeholder flash between songs) is a **release candidate**. It has been
+> **Release status (read this first).** Version 0.28.2 (VLC-style volume: arrow keys stop at 100%, next press warns once ("don't show again" available) then goes to 200%; live 8D orbit + D shortcut, volume booster on the volume slider with a safety warning, library backup/restore, problem report, playlist cover stack, fixed player-bar layout, no placeholder flash between songs) is a **release candidate**. It has been
 > built into a Windows installer and exercised in a Linux test environment (see
 > [Release status in detail](#release-status-in-detail)), but it has **not yet been installed and run
 > on a real Windows machine**, and the installer is **unsigned**. Expect a Windows security warning

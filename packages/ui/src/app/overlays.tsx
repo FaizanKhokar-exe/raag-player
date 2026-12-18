@@ -225,24 +225,7 @@ export function ModalLayer() {
     return <NameDialog title="Rename playlist" label="Name" initial={modal.playlist.name} confirmLabel="Save" onClose={close} onSubmit={async (name) => void (await collections.getState().renamePlaylist(modal.playlist.id, name))} />;
   }
   if (modal.kind === 'confirm') {
-    return (
-      <Dialog title={modal.title} onClose={close} label={modal.title}>
-        <p className="nx-muted" style={{ margin: 0 }}>{modal.body}</p>
-        <div className="nx-modal-actions">
-          <button type="button" className="nx-btn nx-btn--ghost" onClick={close}>Cancel</button>
-          <button
-            type="button"
-            className={`nx-btn ${modal.danger === true ? 'nx-btn--danger' : 'nx-btn--primary'}`}
-            onClick={() => {
-              close();
-              modal.onConfirm();
-            }}
-          >
-            {modal.confirmLabel}
-          </button>
-        </div>
-      </Dialog>
-    );
+    return <ConfirmDialog modal={modal} close={close} />;
   }
   if (modal.kind === 'edit-info') {
     return (
@@ -441,5 +424,30 @@ export function UpdateRestartOverlay() {
         <p className="nx-muted">RAAG Player will close for a moment and open again by itself. Your music and settings stay exactly as they are.</p>
       </div>
     </div>
+  );
+}
+
+function ConfirmDialog({ modal, close }: { modal: Extract<import('./ui-store.js').Modal, { kind: 'confirm' }>; close: () => void }) {
+  const [remember, setRemember] = useState(false);
+  return (
+    <Dialog title={modal.title} onClose={close} label={modal.title}>
+      <p className="nx-muted" style={{ margin: 0 }}>{modal.body}</p>
+      {modal.rememberLabel !== undefined && (
+        <label className="nx-remember"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.currentTarget.checked)} data-testid="dialog-remember" /> {modal.rememberLabel}</label>
+      )}
+      <div className="nx-modal-actions">
+        <button type="button" className="nx-btn nx-btn--ghost" onClick={close}>Cancel</button>
+        <button
+          type="button"
+          className={`nx-btn ${modal.danger === true ? 'nx-btn--danger' : 'nx-btn--primary'}`}
+          onClick={() => {
+            close();
+            modal.onConfirm(remember);
+          }}
+        >
+          {modal.confirmLabel}
+        </button>
+      </div>
+    </Dialog>
   );
 }

@@ -42,7 +42,7 @@ export type Modal =
   | { readonly kind: 'rename-playlist'; readonly playlist: PlaylistDto }
   | { readonly kind: 'edit-info'; readonly track: TrackDto }
   | { readonly kind: 'add-to-playlist'; readonly trackIds: readonly string[] }
-  | { readonly kind: 'confirm'; readonly title: string; readonly body: string; readonly confirmLabel: string; readonly danger?: boolean; readonly onConfirm: () => void };
+  | { readonly kind: 'confirm'; readonly title: string; readonly body: string; readonly confirmLabel: string; readonly danger?: boolean; readonly rememberLabel?: string; readonly onConfirm: (remember: boolean) => void };
 
 export type PopoverKind = 'speed' | 'sleep' | 'volume' | 'eq';
 export interface OpenPopover {

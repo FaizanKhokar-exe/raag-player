@@ -1,4 +1,5 @@
 import { HeartButton } from './parts.js';
+import { requestLevel } from './volume-level.js';
 import { withViewTransition } from './view-transition.js';
 import { useRef } from 'react';
 import { useStore } from 'zustand';
@@ -11,9 +12,6 @@ import { LyricsBadge } from './Lyrics.js';
 import { Cover } from './Cover.js';
 import { SeekBar } from './SeekBar.js';
 import { useAudioControls, usePrefs, useServices, useUi } from './services.js';
-
-/** Asked once per run of the app: after the warning the slider may go up to 200%. */
-let boostAllowed = false;
 
 /** The player bar. Opaque (never see-through over the content), always the same height, every control a real button. */
 export function Dock() {
@@ -44,26 +42,9 @@ export function Dock() {
   const npOpen = useUi((s) => s.nowPlayingOpen);
   const sleepButton = useRef<HTMLButtonElement | null>(null);
 
-  // One slider like VLC's: 0-100 is the normal volume, 100-200 is the booster (behind a limiter), reached only after a short warning.
+  // One scale like VLC's (see volume-level.ts): 0-100 normal, 100-200 booster after a short warning.
   const shown = boost > 1 ? Math.round(boost * 100) : Math.round((muted ? 0 : volume) * 100);
-  const setLevel = (level: number): void => {
-    if (level <= 100) {
-      if (boost > 1) prefs.getState().setVolumeBoost(1);
-      playback.getState().setVolume(level / 100);
-      return;
-    }
-    const apply = (): void => { playback.getState().setVolume(1); prefs.getState().setVolumeBoost(level / 100); };
-    if (boostAllowed) { apply(); return; }
-    playback.getState().setVolume(1);
-    ui.getState().openModal({
-      kind: 'confirm',
-      title: 'Go louder than 100%?',
-      body: 'Above 100% the music is louder than it was recorded. That can hurt your hearing and harm speakers or earphones. Raise it slowly.',
-      confirmLabel: 'Allow up to 200%',
-      danger: true,
-      onConfirm: () => { boostAllowed = true; apply(); },
-    });
-  };
+  const setLevel = (level: number): void => requestLevel({ playback, prefs, ui }, level, false);
 
   const track = current?.track;
   const act = playback.getState();

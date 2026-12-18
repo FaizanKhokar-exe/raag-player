@@ -977,10 +977,14 @@ test('8D: a player-bar button and the D key switch it, the orbit dot moves with 
   await window.getByTestId('dialog').getByRole('button', { name: /cancel/i }).click();
   await expect(window.getByTestId('player-boost')).toHaveCount(0);
   await slider.evaluate((el) => { const input = el as HTMLInputElement; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!; set.call(input, '150'); input.dispatchEvent(new Event('input', { bubbles: true })); });
-  await window.getByTestId('dialog').getByRole('button', { name: 'Allow up to 200%' }).click();
+  await window.getByTestId('dialog').getByRole('button', { name: 'Go up to 200%' }).click();
   await expect(window.getByTestId('player-boost')).toContainText('150%');
   await window.getByTestId('player-boost').click();
   await expect(window.getByTestId('player-boost')).toHaveCount(0);
+  // Arrow keys: up to 100 and stop; the next step is already allowed this run, so it goes on (no second warning).
+  await window.locator('body').click({ position: { x: 5, y: 5 } });
+  for (let i = 0; i < 5; i += 1) await window.keyboard.press('ArrowUp');
+  await expect(window.getByTestId('player-boost')).toContainText('125%');
   await app.close();
 });
 

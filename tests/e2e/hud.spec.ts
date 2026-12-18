@@ -85,12 +85,12 @@ test('volume HUD shows for increases and decreases, for every control, with the 
   await expect(live).toHaveText('Volume 100%');
   await expect(card).toHaveCSS('--v', '1');
   await expect(window.locator('.nx-hud')).toHaveAttribute('data-show', 'true');
-  // pressed again at the maximum: it confirms the real level and does not pretend it went up
+  // pressed again at 100: it stops and asks before going louder (VLC style); "Cancel" leaves the real level at 100
   await expect(window.locator('.nx-hud')).toHaveAttribute('data-show', 'false', { timeout: 5000 });
   await window.keyboard.press('ArrowUp');
-  await expect(window.locator('.nx-hud')).toHaveAttribute('data-show', 'true');
-  await expect(card).toHaveAttribute('data-dir', 'none');
-  await expect(live).toHaveText('Volume 100%');
+  await expect(window.getByTestId('dialog')).toContainText('hurt your hearing');
+  await window.getByTestId('dialog').getByRole('button', { name: /cancel/i }).click();
+  await expect(window.getByTestId('player-boost')).toHaveCount(0);
   // the slider keeps focus after a click on it: the keyboard still announces both directions
   const slider = window.getByTestId('player-volume');
   await slider.focus();

@@ -47,6 +47,7 @@ export function Hud() {
     };
     let last = playback.getState();
     let lastSpeed = prefs.getState().speed;
+    let lastBoost = prefs.getState().volumeBoost;
     const offPlayback = playback.subscribe((state) => {
       const before = last;
       last = state;
@@ -69,6 +70,12 @@ export function Hud() {
       }
     });
     const offPrefs = prefs.subscribe((state) => {
+      if (state.volumeBoost !== lastBoost) {
+        // The booster (100-200%) is part of the same volume scale: announce it as a level above 1.
+        const delta = state.volumeBoost - lastBoost;
+        lastBoost = state.volumeBoost;
+        show({ kind: 'volume', level: state.volumeBoost > 1 ? state.volumeBoost : playback.getState().engine.volume, muted: false, delta });
+      }
       if (state.speed !== lastSpeed) {
         lastSpeed = state.speed;
         show({ kind: 'action', icon: 'speed', label: `Speed ${state.speed}×`, on: state.speed !== 1 });
@@ -89,7 +96,7 @@ export function Hud() {
       <div className="nx-hud" data-show={visible} data-kind={hud.kind} aria-hidden="true">
         {/* The card is NOT re-created on every key press: segments and the number change in place, so they glide instead of restarting. */}
         {hud.kind === 'volume' ? (
-          <div className="nx-hud-card nx-hud-card--volume" data-testid="hud-volume" key="volume" data-dir={hud.delta > 0 ? 'up' : hud.delta < 0 ? 'down' : 'none'} data-muted={hud.muted} style={{ ['--v' as string]: hud.muted ? 0 : hud.level }}>
+          <div className="nx-hud-card nx-hud-card--volume" data-testid="hud-volume" key="volume" data-dir={hud.delta > 0 ? 'up' : hud.delta < 0 ? 'down' : 'none'} data-muted={hud.muted} style={{ ['--v' as string]: hud.muted ? 0 : Math.min(1, hud.level) }}>
             <span className="nx-hud-num"><b key={hud.seq}>{percent}</b></span>
             <div className="nx-hud-track"><div className="nx-hud-fill" /></div>
             <span key={hud.seq} className="nx-hud-icon"><Speaker level={hud.level} muted={hud.muted} /></span>

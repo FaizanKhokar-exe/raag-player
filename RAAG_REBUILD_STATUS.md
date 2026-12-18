@@ -1231,3 +1231,9 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - **Volume booster:** one slider 0-200 (see Phase 33).
 - **Fix:** `.nx-lyrics-jump` pressed state beat by `.nx-btn:active:not(:disabled)` (specificity) -> fixed.
 - **Verified (Linux, automated):** eslint, tsc -b, unit tests, build, e2e (new test: control x-positions identical across songs). **Not verified:** that a physical Esc keypress no longer leaves fullscreen on Windows (the test's synthetic key does not exercise the hook), 8D loudness by ear, perf.
+
+## Phase 35 - v0.28.2 (VLC-style volume)
+
+- `app/volume-level.ts` (`requestLevel`, `currentLevel`): one 0-200 scale for keys and the slider. Stepping up stops at exactly 100; the next step opens the confirm dialog (new `rememberLabel` checkbox on the confirm modal -> pref `boostWarningOff`; once answered it is not asked again during that run). Above 100 = element volume 1 + booster gain (never restored at startup). Settings > Playback has "Warn before going above 100%".
+- The on-screen volume display announces the booster level; its bar is capped at full.
+- **Verified (Linux, automated):** unit tests (`volume-level.test.ts`), e2e (arrow keys to 125%, warning on cancel, HUD test updated). **Not verified:** loudness / limiter on real speakers.
