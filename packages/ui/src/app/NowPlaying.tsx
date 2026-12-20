@@ -2,6 +2,7 @@ import { withViewTransition } from './view-transition.js';
 import { HeartButton } from './parts.js';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
+import { useBattery, useClock } from './useClockAndBattery.js';
 import { Artwork, useHeldArtwork } from '../nowplaying/Artwork.js';
 import { usePlaybackStore } from '../playback/PlaybackStoreProvider.js';
 import { Icon, type IconName } from '../theme/Icon.js';
@@ -29,7 +30,7 @@ const MODES: ReadonlyArray<{ id: NowPlayingLayout; label: string; icon: IconName
 /** How long the closing animation runs before the screen is removed (matches `nx-np-out` in the stylesheet; instant under Reduce motion). */
 const EXIT_MS = 260;
 /** The top bar (close, views, spectrum style, queue) steps aside after this long without you using it, and comes back when you move to the top edge. */
-export const TOP_BAR_IDLE_MS = 4000;
+export const TOP_BAR_IDLE_MS = 2500;
 /** How close to the top edge (px) the pointer must be to bring the bar back. */
 export const TOP_BAR_HOT_ZONE_PX = 96;
 
@@ -152,6 +153,8 @@ function NowPlayingLayer({ closing }: { closing: boolean }) {
         </div>
       </div>
 
+      <NowPlayingStatus shown={!topShown} />
+
       <div className="nx-np-stage">
         <div className="nx-np-left">
           <div className="nx-np-cover" data-testid="np-cover">
@@ -185,6 +188,37 @@ function NowPlayingLayer({ closing }: { closing: boolean }) {
         </div>
         {showLyrics && <Lyrics />}
       </div>
+    </div>
+  );
+}
+
+/**
+ * While the top bar is out of the way, the same spot quietly shows the time, the battery and what the player is doing
+ * (playing / paused, 8D, equalizer, volume above 100%). It fades in as the bar fades out and leaves the moment the bar returns.
+ */
+function NowPlayingStatus({ shown }: { shown: boolean }) {
+  const playing = usePlaybackStore((s) => s.engine.playing);
+  const eqOn = usePrefs((s) => s.eqEnabled);
+  const spatialOn = usePrefs((s) => s.spatial.enabled);
+  const boost = usePrefs((s) => s.volumeBoost);
+  const clock = useClock();
+  const battery = useBattery();
+  const time = clock.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const chips = [playing ? 'Playing' : 'Paused', ...(spatialOn ? ['8D'] : []), ...(eqOn ? ['EQ'] : []), ...(boost > 1 ? [`${Math.round(boost * 100)}%`] : [])];
+  return (
+    <div className="nx-np-status" data-shown={shown ? 'true' : 'false'} data-testid="np-status" aria-hidden={shown ? undefined : 'true'}>
+      <span className="nx-np-clock" data-testid="np-clock">{time}</span>
+      {battery !== undefined && !(battery.percent === 100 && battery.charging) && ( // a desktop PC reports "full and charging": nothing to show
+        <span className="nx-np-battery" data-testid="np-battery" data-low={battery.percent <= 20 && !battery.charging} data-charging={battery.charging} title={battery.charging ? 'Charging' : 'On battery'}>
+          <span className="nx-np-battery-body"><i style={{ width: `${Math.max(6, battery.percent)}%` }} /></span>
+          {battery.percent}%{battery.charging ? ' ⚡' : ''}
+        </span>
+      )}
+      <span className="nx-np-chips">
+        {chips.map((chip) => (
+          <span key={chip} className="nx-np-chip" data-on={chip === 'Playing'}>{chip}</span>
+        ))}
+      </span>
     </div>
   );
 }

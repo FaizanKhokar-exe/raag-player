@@ -542,8 +542,13 @@ test('Now Playing: the top bar steps aside when idle, returns on hovering the to
   await expect(top).toHaveAttribute('data-shown', 'true');
   await window.mouse.move(600, 400);
   await expect(top).toHaveAttribute('data-shown', 'false', { timeout: 9_000 });
+  // In its place the status strip shows the time (and the battery when this computer has one) and what the player is doing.
+  await expect(window.getByTestId('np-status')).toHaveAttribute('data-shown', 'true');
+  await expect(window.getByTestId('np-clock')).toHaveText(/\d{1,2}[:.]\d{2}/);
+  await expect(window.getByTestId('np-status')).toContainText('Playing');
   await window.mouse.move(600, 30);
   await expect(top).toHaveAttribute('data-shown', 'true');
+  await expect(window.getByTestId('np-status')).toHaveAttribute('data-shown', 'false');
   // Visualizer: the spectrum is a fresh element that fades in only after the layout has settled (no flash of the small strip).
   await window.mouse.move(600, 400);
   const opacities = await window.evaluate(async () => {
@@ -945,6 +950,23 @@ test('lyrics: a song that starts over (repeat) goes back to the top at once; lyr
   await window.evaluate(() => { (document.getElementById('raag-audio') as HTMLAudioElement).currentTime = 0.2; });
   await expect.poll(() => window.getByTestId('lyrics-list').evaluate((el) => (el as HTMLElement).scrollTop), { timeout: 8_000 }).toBeLessThan(40);
   await expect.poll(() => inView('[data-testid="lyric-line"][data-index="0"]'), { timeout: 8_000 }).toBe(true);
+
+  // The first line (4 s) is not jumped to: while the song plays up to it the list eases into place, never moving far in one frame.
+  await window.evaluate(() => { (document.getElementById('raag-audio') as HTMLAudioElement).currentTime = 0.2; });
+  await window.waitForTimeout(1_000); // the list has gone back to the top; now watch it reach the first line
+  const run = await window.evaluate(async () => {
+    const list = document.querySelector('[data-testid="lyrics-list"]') as HTMLElement;
+    let previous = list.scrollTop;
+    let worst = 0;
+    const end = performance.now() + 3_000; // up to just after the first line starts (4 s)
+    while (performance.now() < end) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      worst = Math.max(worst, Math.abs(list.scrollTop - previous));
+      previous = list.scrollTop;
+    }
+    return { worst, final: list.scrollTop };
+  });
+  expect(run.worst).toBeLessThan(14);
   await app.close();
 });
 

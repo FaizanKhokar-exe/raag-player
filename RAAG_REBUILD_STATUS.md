@@ -1241,3 +1241,10 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 ## Phase 36 - v0.28.3 (fix)
 
 - Up-arrow at 200% showed/seemed to return to 100%: `requestLevel` called `setVolume(1)` again, which the playback store counts as a limit hit and the on-screen display then announced the plain element volume. Now it skips the redundant call and the display reports `max(volume, booster)`. Tests: unit + e2e (25 more presses stay at 200%).
+
+## Phase 37 - v0.29.0 (status strip, volume display to 200%, first-lyric glide)
+
+- `NowPlayingStatus` (+ `app/useClockAndBattery.ts`: `useClock` minute-aligned, `useBattery` via `navigator.getBattery`, hidden when the system reports full+charging = desktop). `TOP_BAR_IDLE_MS` 4000 -> 2500.
+- Hud: `--over` var / `.nx-hud-over` orange fill for 100-200%, number turns orange; `--v` unchanged (capped at 1).
+- Lyrics: `FIRST_LINE_LEAD_MS = 2400`; before line 0 the list eases from the top to line 0's resting place; `centre(activeIndex, fresh)` (no more instant jump for index 0). e2e measures the biggest per-frame scroll step up to the first line: 79 px before, 9 px after.
+- **Not verified:** battery strip on a real laptop (xvfb has none), looks/feel on Windows.

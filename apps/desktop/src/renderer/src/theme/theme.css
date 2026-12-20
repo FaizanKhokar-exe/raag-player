@@ -1098,3 +1098,23 @@ input, textarea, [contenteditable='true'], [data-selectable] { user-select: text
 :root[data-reduce-motion='true'] .nx-dock-meta, :root[data-reduce-motion='true'] .nx-np-meta, :root[data-perf='low'] .nx-dock-meta, :root[data-perf='low'] .nx-np-meta, :root[data-reduce-motion='true'] .nx-skeleton::after, :root[data-perf='low'] .nx-skeleton::after { animation: none; }
 input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnable-track, input[type='range'].nx-range.nx-volume[data-boost='true']:hover::-webkit-slider-runnable-track { background: linear-gradient(90deg, #ff8a4d var(--fill), var(--surface-strong) var(--fill)); }
 .nx-remember { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); margin-top: 12px; cursor: pointer; }
+
+/* Above 100% the bar is full and an orange fill rises through it again: empty at 100%, completely orange at 200%. */
+.nx-hud-over { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(0deg, #ffb347, #ff6a3d); transform-origin: 50% 100%; transform: scaleY(var(--over, 0)); transition: transform 180ms var(--ease-out); }
+.nx-hud-card[data-boost='true'] .nx-hud-num { color: #ff8a4d; }
+
+/* While the Now Playing top bar is hidden, a quiet status strip takes its place: time, battery, what the player is doing. */
+.nx-np-status { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 20px 26px; pointer-events: none; font-variant-numeric: tabular-nums; color: var(--np-muted); opacity: 0; transform: translate3d(0, 8px, 0); transition: opacity 420ms var(--ease-out) 120ms, transform 520ms var(--ease-out) 120ms; }
+.nx-np-status[data-shown='true'] { opacity: 1; transform: none; }
+.nx-np-clock { font-size: 20px; font-weight: 600; letter-spacing: 0.02em; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45); }
+.nx-np-battery { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.nx-np-battery-body { position: relative; width: 24px; height: 11px; border: 1.5px solid currentColor; border-radius: 3.5px; padding: 1.5px; box-sizing: border-box; }
+.nx-np-battery-body::after { content: ''; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; border-radius: 0 2px 2px 0; background: currentColor; }
+.nx-np-battery-body i { display: block; height: 100%; border-radius: 1.5px; background: currentColor; }
+.nx-np-battery[data-charging='true'] { color: #7ee2a1; }
+.nx-np-battery[data-low='true'] { color: #ff7a7a; }
+.nx-np-chips { display: inline-flex; gap: 6px; }
+.nx-np-chip { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.1); }
+.nx-np-chip[data-on='true'] { color: #fff; background: rgba(var(--accent-primary-rgb), 0.42); }
+:root[data-reduce-motion='true'] .nx-np-status { transition-duration: 1ms; transform: none; }
+@media (max-width: 760px) { .nx-np-chips { display: none; } }

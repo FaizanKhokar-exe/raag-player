@@ -58,6 +58,9 @@ const Line = memo(function Line({ line, index, distance, active, depthBlur, sing
   );
 });
 
+/** How long before the first line is sung the list starts easing towards it. */
+const FIRST_LINE_LEAD_MS = 2_400;
+
 /**
  * The lyrics: left-aligned, bold, the line being sung bright with a smooth left-to-right fill that follows the
  * music (interpolated between position reports so it moves fluidly), the others dimmed and softly blurred by distance.
@@ -163,7 +166,7 @@ export function Lyrics() {
       if (container !== null) scrollToTop(0, fresh || container.scrollTop > container.clientHeight * 3);
       return;
     }
-    centre(activeIndex, fresh || activeIndex === 0);
+    centre(activeIndex, fresh);
   }, [activeIndex, detached, trackId, lines, centre, scrollToTop]);
 
   // "Jump to now" is shown exactly while the sung line is out of the comfortable middle of the view, and says which way it is.
@@ -217,6 +220,17 @@ export function Lyrics() {
           const progress = Math.max(0, Math.min(1, (now - line.timeMs) / Math.max(1, next.timeMs - line.timeMs)));
           const eased = Math.max(0, (progress - 0.6) / 0.4);
           scrollToTop(from + (to - from) * eased * eased * (3 - 2 * eased), false);
+        }
+      }
+      // Before the first line the list waits at the top; in the last moments before that line is sung it eases down to where the line will
+      // sit, so the first line arrives in place instead of the list jumping to it the instant it starts.
+      const first = lines[0];
+      const lead = first === undefined ? 0 : Math.min(first.timeMs, FIRST_LINE_LEAD_MS);
+      if (!detachedRef.current && index < 0 && first !== undefined && lead > 0 && (isPlaying || scrubMs !== undefined)) {
+        const to = rowTop(0);
+        if (to !== undefined) {
+          const progress = Math.max(0, Math.min(1, (now - (first.timeMs - lead)) / lead));
+          scrollToTop(to * progress * progress * (3 - 2 * progress), false);
         }
       }
       if (isPlaying || scrubMs !== undefined) frame = requestAnimationFrame(tick);
