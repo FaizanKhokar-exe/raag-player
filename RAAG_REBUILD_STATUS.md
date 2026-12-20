@@ -1248,3 +1248,7 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - Hud: `--over` var / `.nx-hud-over` orange fill for 100-200%, number turns orange; `--v` unchanged (capped at 1).
 - Lyrics: `FIRST_LINE_LEAD_MS = 2400`; before line 0 the list eases from the top to line 0's resting place; `centre(activeIndex, fresh)` (no more instant jump for index 0). e2e measures the biggest per-frame scroll step up to the first line: 79 px before, 9 px after.
 - **Not verified:** battery strip on a real laptop (xvfb has none), looks/feel on Windows.
+
+## Phase 38 - v0.29.1 (fix)
+
+- `.nx-np-status`: right-aligned corner, enter transition delayed 380 ms (the bar's fade is 360 ms), exit 140 ms with no delay. Checked with a screenshot under xvfb (clock + Playing chip in the top-right, bar gone).

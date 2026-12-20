@@ -1,6 +1,6 @@
 # RAAG Player — Software Documentation
 
-Version 0.29.0 · for the owner / future contributors · written so we can sit down and decide **what to build next**.
+Version 0.29.1 · for the owner / future contributors · written so we can sit down and decide **what to build next**.
 
 > Honesty box: the app has been built and tested on **Linux (automated tests, a virtual display, synthetic audio)**. It has **not been run on a real Windows machine by a person**, the installer is **unsigned**, and **timing/beat quality on real music has never been measured** — only on synthetic signals. Sections marked ⚠ say where that matters.
 
@@ -133,6 +133,7 @@ Local only. Network: (1) lyrics search to `lrclib.net` (host-pinned, HTTPS, no r
 0.28.2: volume is one VLC-style scale 0-200% (`app/volume-level.ts`): arrow keys / slider stop at 100%; the next step up asks (short hearing warning, optional "Don't show this again", also a switch in Settings > Playback) and then continues to 200% behind the limiter; the on-screen display shows the level above 100%.
 0.28.3: pressing up at 200% stays at 200% (it used to show 100%: setting the element volume to 1 again counted as hitting the limit).
 0.29.0: the Now Playing top bar hides after 2.5 s (was 4 s) and a status strip fades in at the same spot: time, battery (only when the computer reports a real battery; read locally via the Battery Status API) and state chips (Playing/Paused, 8D, EQ, volume above 100%); the on-screen volume display shows the 100-200% range (orange fill, orange number); the lyrics list now eases to where the first line will sit during the 2.4 s before it is sung, instead of jumping when it starts.
+0.29.1: the Now Playing status strip moved to the top-right corner and appears only after the top bar has finished fading out (380 ms delay; it leaves at once when the bar returns), so they never overlap.
 0.26.0 Equalizer + 8D: live frequency-response curve, 7 more presets, your own saved presets (up to 12), headroom note; 8D audio (HRTF panner orbiting the head, speed/width/room/direction, realtime, no file touched) in Settings > Playback and the player-bar popover tab.
 0.25.0 Rename + redesign: everything inside is RAAG now (`@raag/*`, `raag-media`, `raag.db`, `raag.*` keys, `RAAG Player.exe`, profile folder `RAAG Player`); an old `Nova Player` profile is copied once (nothing deleted) and `nova.db` renamed; app id `com.novaplayer.desktop` kept so updates replace the old install. New Home (spotlight, quick tiles), Songs banner, tonal dynamic theming (`--accent-tint/-shade/-text`), sidebar footer back to its original look.
 

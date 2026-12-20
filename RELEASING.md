@@ -183,3 +183,4 @@ On a clean Windows 10/11 x64 machine or VM:
 - [ ] v0.28.2: arrow-up to 100% and it stops; next arrow-up shows the warning (tick "Don't show this again" once); then it climbs to 200% (badge in the bar, slider orange); arrow-down comes back below 100%; Settings > Playback switch turns the warning back on.
 - [ ] v0.28.3: at 200% keep pressing arrow-up: it stays 200% (badge and on-screen number).
 - [ ] v0.29.0: in Now Playing leave the mouse still ~3 s: the top bar fades and time / battery / Playing chips appear; move to the top edge: they swap back. Volume keys above 100%: the display turns orange. Play a song with a quiet intro: the lyrics glide into place before the first line, no jump.
+- [ ] v0.29.1: in Now Playing the clock/battery strip fades in at the top-right corner only after the top bar is gone; moving to the top edge swaps them without overlap.
