@@ -1252,3 +1252,11 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 ## Phase 38 - v0.29.1 (fix)
 
 - `.nx-np-status`: right-aligned corner, enter transition delayed 380 ms (the bar's fade is 360 ms), exit 140 ms with no delay. Checked with a screenshot under xvfb (clock + Playing chip in the top-right, bar gone).
+
+## Phase 39 - v0.30.0 (WebP covers, backup folder, security update)
+
+- **WebP:** `nativeImage` cannot decode WebP (confirmed in Electron 44), so thumbnails (and the Now Playing bar trimming) failed while the Now Playing `<img>` worked. `main/media/webp.ts` (+ embedded `webp-decoder-wasm.ts`, @jsquash/webp 1.5.0 / libwebp) decodes to BGRA; `decodeCover()` in `electron-images.ts` is used by thumbnails and `trimCoverBars` (now async). Header-declared size limit 36 MP. e2e: folder `cover.webp` shows in a list row (fails without the decoder).
+- **Backup folder:** `main/auto-backup.ts` (settings in `<userData>/backup-settings.json`, `.partial` then rename, keep newest 7 of RAAG's own names via `infrastructure/database/backup-rotation.ts`, due after ~20 h, runs 45 s after start when switched on). IPC `backup:folderStatus|chooseFolder|setAuto|runNow`. Direct Google Drive API login was deliberately not built: it needs an OAuth app registered by the owner, stores a long-lived token, adds network code, and cannot be tested here; a synced folder gives the same result with no new attack surface.
+- **Security:** electron 44.4.5 -> 44.13.3, electron-updater 6.6.2 -> 6.8.11, electron-builder 26.15.3 -> 26.18.0, `semver@7` override >= 7.8.6. `docs/SECURITY_REVIEW.md`.
+- **Test fix:** the "Jump to now" e2e measures after hover (the button was still sliding in).
+- **Verified (Linux):** eslint, tsc -b, 2708 unit tests, e2e. **Not verified:** Windows; a real Google Drive/OneDrive folder; Electron 44.13 on Windows.

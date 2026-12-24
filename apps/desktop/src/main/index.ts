@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, shell, type IpcMainInvokeEven
 import os from 'node:os';
 import { createErrorLog, buildSupportReport, type ErrorLog } from './crash-log.js';
 import { registerSupportIpc } from './ipc/register-support-ipc.js';
+import { createAutoBackup } from './auto-backup.js';
 import { applyPendingRestore, stageRestore, PENDING_RESTORE_FILE } from '@raag/infrastructure';
 import path from 'node:path';
 import fsPromises from 'node:fs/promises';
@@ -257,6 +258,13 @@ async function pickBackupSavePath(): Promise<string | undefined> {
   const result = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
   return result.canceled ? undefined : result.filePath;
 }
+async function pickBackupFolder(): Promise<string | undefined> {
+  const options: OpenDialogOptions = { title: 'Choose a folder for library backups', properties: ['openDirectory', 'createDirectory'] };
+  const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+  return result.canceled ? undefined : result.filePaths[0];
+}
+
 async function pickBackupOpenPath(): Promise<string | undefined> {
   const options: OpenDialogOptions = { title: 'Choose a RAAG Player library backup', properties: ['openFile'], filters: [{ name: 'RAAG library backup', extensions: ['raagbackup', 'sqlite', 'db'] }, { name: 'All files', extensions: ['*'] }] };
   const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
@@ -468,7 +476,22 @@ function startApplication(): void {
     log: logError,
   });
   const services = libraryServices;
+  const folderBackup = createAutoBackup({
+    settingsFile: path.join(app.getPath('userData'), 'backup-settings.json'),
+    readText: (file) => { try { return fsSync.readFileSync(file, 'utf8'); } catch { return undefined; } },
+    writeText: (file, text) => fsSync.writeFileSync(file, text, 'utf8'),
+    listFolder: (folder) => fsSync.readdirSync(folder),
+    rename: (from, to) => fsSync.renameSync(from, to),
+    remove: (file) => fsSync.rmSync(file, { force: true }),
+    backupTo: (destination) => services.backupTo(destination),
+    now: () => Date.now(),
+    log: logError,
+  });
+  // The automatic backup (when switched on) runs shortly after start-up, once the window is up and the library is quiet.
+  setTimeout(() => { void folderBackup.runIfDue(); }, 45_000).unref();
   registerSupportIpc({
+    pickBackupFolder,
+    folderBackup,
     registrar: { handle: (channel, listener) => ipcMain.handle(channel, (event, request: unknown) => listener(event, request)) },
     isTrustedSender,
     backupTo: (destination) => services.backupTo(destination),

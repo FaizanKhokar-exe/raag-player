@@ -31,7 +31,32 @@ export interface OpenLogFolderResponse {
   readonly opened: boolean;
 }
 
+/** v0.30.0: where backups go when the listener picks a folder (for example one that Google Drive for desktop, OneDrive or Dropbox keeps in sync). */
+export interface BackupFolderStatusDto {
+  /** The chosen folder (a full path), or `undefined` when none is chosen. */
+  readonly folder: string | undefined;
+  /** A backup is made when the app starts and the last one is more than about a day old. */
+  readonly auto: boolean;
+  /** When the last backup into the folder was made (milliseconds since 1970), if any. */
+  readonly lastBackupAt: number | undefined;
+  /** A sentence about why the last attempt failed, if it did. */
+  readonly lastError: string | undefined;
+}
+
+export type BackupNowResponse =
+  | { readonly outcome: 'saved'; readonly fileName: string; readonly summary: BackupSummaryDto }
+  | { readonly outcome: 'no-folder' };
+
+export interface SetAutoBackupRequest {
+  readonly auto: boolean;
+}
+
 export interface SupportIpcContract {
+  'backup:folderStatus': { request: void; response: IpcResult<BackupFolderStatusDto> };
+  /** Opens the system folder dialog (the window never supplies a path). Cancelling leaves things as they were. */
+  'backup:chooseFolder': { request: void; response: IpcResult<BackupFolderStatusDto> };
+  'backup:setAuto': { request: SetAutoBackupRequest; response: IpcResult<BackupFolderStatusDto> };
+  'backup:runNow': { request: void; response: IpcResult<BackupNowResponse> };
   'backup:export': { request: void; response: IpcResult<ExportBackupResponse> };
   'backup:import': { request: void; response: IpcResult<ImportBackupResponse> };
   'support:report': { request: void; response: IpcResult<SupportReportResponse> };

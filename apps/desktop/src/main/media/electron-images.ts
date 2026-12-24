@@ -3,11 +3,12 @@ import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/prom
 import { join } from 'node:path';
 import { nativeImage } from 'electron';
 import { findContentRect } from './trim-borders.js';
+import { decodeWebp, isWebp } from './webp.js';
 import { planThumbnail, type ImageResizer, type WallpaperPorts } from '@raag/infrastructure';
 
 /**
  * The Electron-specific halves of the Phase 11 image features. `@raag/infrastructure` never imports Electron; it asks
- * for these through small ports, so its rules are tested without a window. `nativeImage` decodes PNG and JPEG.
+ * for these through small ports, so its rules are tested without a window. `nativeImage` decodes PNG and JPEG (covers in WebP go through `webp.ts`).
  */
 
 /** The picture without solid bars around it (see `findContentRect`); the same image when there are none. */
@@ -17,10 +18,21 @@ export function withoutBars(image: Electron.NativeImage): Electron.NativeImage {
   return rect.width === width && rect.height === height ? image : image.crop(rect);
 }
 
+/** A cover picture as a `nativeImage`: PNG and JPEG directly, WebP through the built-in libwebp decoder (`nativeImage` cannot read it). */
+export async function decodeCover(bytes: Uint8Array): Promise<Electron.NativeImage | undefined> {
+  const direct = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (!direct.isEmpty()) return direct;
+  if (!isWebp(bytes)) return undefined;
+  const picture = await decodeWebp(bytes);
+  if (picture === undefined) return undefined;
+  const image = nativeImage.createFromBitmap(picture.bgra, { width: picture.width, height: picture.height });
+  return image.isEmpty() ? undefined : image;
+}
+
 /** Cover for the big Now Playing picture: bars removed, re-encoded as high-quality JPEG. `undefined` when there was nothing to trim. */
-export function trimCoverBars(bytes: Uint8Array): Uint8Array | undefined {
-  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
-  if (image.isEmpty()) return undefined;
+export async function trimCoverBars(bytes: Uint8Array): Promise<Uint8Array | undefined> {
+  const image = await decodeCover(bytes);
+  if (image === undefined) return undefined;
   const trimmed = withoutBars(image);
   if (trimmed === image) return undefined;
   const jpeg = trimmed.toJPEG(92);
@@ -31,8 +43,8 @@ export function trimCoverBars(bytes: Uint8Array): Uint8Array | undefined {
 export function createNativeImageResizer(): ImageResizer {
   return {
     async thumbnail(bytes, spec) {
-      const decoded = nativeImage.createFromBuffer(Buffer.from(bytes));
-      if (decoded.isEmpty()) return undefined;
+      const decoded = await decodeCover(bytes);
+      if (decoded === undefined) return undefined;
       const image = withoutBars(decoded);
       const { width, height } = image.getSize();
       if (width < 1 || height < 1) return undefined;

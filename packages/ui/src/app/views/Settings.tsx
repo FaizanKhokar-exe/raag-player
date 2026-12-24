@@ -4,6 +4,7 @@ import { CUSTOMIZABLE, SHORTCUT_HELP, conflictFor, isAssignableKey, keyLabel, ty
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
+import type { BackupFolderStatusDto } from '@raag/shared';
 import { EqualizerPanel } from '../EqualizerPanel.js';
 import { SpatialPanel } from '../SpatialPanel.js';
 import { baseName, formatBytes, plural } from '../../library/format.js';
@@ -55,6 +56,72 @@ function AboutSection() {
   );
 }
 
+/**
+ * v0.30.0: backups into a folder the listener picks. If that folder is one a cloud app keeps in sync (Google Drive for desktop,
+ * OneDrive, Dropbox), the backups reach the cloud too; RAAG Player itself never connects to them and holds no sign-in.
+ */
+function FolderBackupCard() {
+  const { bridge } = useServices();
+  const [status, setStatus] = useState<BackupFolderStatusDto | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    void bridge.invoke('backup:folderStatus', undefined).then((result) => {
+      if (!cancelled && result.ok) setStatus(result.value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bridge]);
+  const task = async (work: () => Promise<void>): Promise<void> => {
+    setBusy(true);
+    setNote(undefined);
+    try {
+      await work();
+    } catch {
+      setNote('Something went wrong. Nothing was changed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const choose = (): Promise<void> => task(async () => {
+    const result = await bridge.invoke('backup:chooseFolder', undefined);
+    if (result.ok) setStatus(result.value);
+    else setNote(result.error.message);
+  });
+  const toggle = (auto: boolean): Promise<void> => task(async () => {
+    const result = await bridge.invoke('backup:setAuto', { auto });
+    if (result.ok) setStatus(result.value);
+    else setNote(result.error.message);
+  });
+  const now = (): Promise<void> => task(async () => {
+    const result = await bridge.invoke('backup:runNow', undefined);
+    if (!result.ok) setNote(result.error.message);
+    else if (result.value.outcome === 'no-folder') setNote('Choose a folder first.');
+    else setNote(`Saved ${result.value.fileName}.`);
+    const fresh = await bridge.invoke('backup:folderStatus', undefined);
+    if (fresh.ok) setStatus(fresh.value);
+  });
+  const last = status?.lastBackupAt === undefined ? 'No backup made here yet.' : `Last backup: ${new Date(status.lastBackupAt).toLocaleString()}.`;
+  return (
+    <section className="nx-card" aria-labelledby="set-backup-folder" data-testid="backup-folder-card">
+      <h2 className="nx-h2" id="set-backup-folder">Backup folder</h2>
+      <p className="nx-muted" style={{ margin: 0 }}>Pick a folder and RAAG Player keeps your latest 7 daily backups there. Pick a folder that Google Drive for desktop, OneDrive or Dropbox keeps in sync, and your backups are in the cloud too. RAAG Player itself never connects to them and stores no password or sign-in.</p>
+      <p style={{ margin: 0 }} data-testid="backup-folder-path">{status?.folder ?? 'No folder chosen.'}</p>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <button type="button" className="nx-btn" disabled={busy} data-testid="backup-folder-choose" onClick={() => void choose()}>{status?.folder === undefined ? 'Choose a folder…' : 'Change folder…'}</button>
+        <button type="button" className="nx-btn nx-btn--primary" disabled={busy || status?.folder === undefined} data-testid="backup-folder-now" onClick={() => void now()}>Back up to this folder now</button>
+      </div>
+      <Setting title="Back up automatically" hint="When RAAG Player starts and the last backup is about a day old.">
+        <Switch label="Back up automatically" checked={status?.auto === true} disabled={busy || status?.folder === undefined} onChange={(value) => void toggle(value)} />
+      </Setting>
+      <p className="nx-muted" style={{ margin: 0 }} data-testid="backup-folder-last">{last}</p>
+      {(note ?? status?.lastError) !== undefined && <p className="nx-banner" role="status" data-testid="backup-folder-note" style={{ margin: 0 }}><span>{note ?? status?.lastError}</span></p>}
+    </section>
+  );
+}
+
 /** v0.28.0: back up / restore the library, and a plain-text problem report. Nothing here sends anything anywhere. */
 function BackupSection() {
   const { bridge } = useServices();
@@ -100,6 +167,7 @@ function BackupSection() {
   });
   return (
     <>
+      <FolderBackupCard />
       <section className="nx-card" aria-labelledby="set-backup" data-testid="backup-settings">
         <h2 className="nx-h2" id="set-backup">Back up your library</h2>
         <p className="nx-muted" style={{ margin: 0 }}>Saves your playlists, favorites, play history, edited song names, attached lyrics and covers, and your list of music folders, in one file. It does not contain your music. Restoring puts everything back, and your current library is kept aside, never deleted.</p>
@@ -215,8 +283,8 @@ function ShortcutEditor() {
   );
 }
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} className="nx-switch" onClick={() => onChange(!checked)} />;
+function Switch({ checked, onChange, label, disabled = false }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} className="nx-switch" onClick={() => onChange(!checked)} />;
 }
 
 function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: ReadonlyArray<{ id: T; label: string }>; onChange: (value: T) => void; label: string }) {

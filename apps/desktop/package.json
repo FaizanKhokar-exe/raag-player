@@ -1,6 +1,6 @@
 {
   "name": "@raag/desktop",
-  "version": "0.29.1",
+  "version": "0.30.0",
   "productName": "RAAG Player",
   "description": "RAAG Player - Feel every shade of sound. A local-first desktop music player for your own music files.",
   "author": "RAAG Player",
@@ -20,18 +20,19 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "electron": "44.4.5",
-    "electron-builder": "26.15.3",
+    "electron": "44.13.3",
+    "electron-builder": "26.18.0",
     "electron-vite": "5.0.0",
     "vite": "^7.3.6"
   },
   "dependencies": {
+    "@jsquash/webp": "^1.5.0",
     "@raag/domain": "workspace:*",
     "@raag/infrastructure": "workspace:*",
     "@raag/shared": "workspace:*",
     "@raag/ui": "workspace:*",
     "better-sqlite3": "13.0.3",
-    "electron-updater": "6.6.2",
+    "electron-updater": "6.8.11",
     "music-metadata": "11.16.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"

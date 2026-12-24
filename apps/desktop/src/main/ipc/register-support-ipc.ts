@@ -1,8 +1,8 @@
 import type { BackupSummary, InspectResult } from '@raag/infrastructure';
-import type { SupportIpcContract } from '@raag/shared';
+import type { BackupFolderStatusDto, SupportIpcContract } from '@raag/shared';
 import { ForbiddenSenderError, toIpcError } from './ipc-errors.js';
 import type { IpcRegistrar } from './register-library-ipc.js';
-import { validateNoRequest } from './validation.js';
+import { InvalidRequestError, isRecord, rejectUnknownKeys, validateNoRequest } from './validation.js';
 
 export interface SupportIpcDependencies {
   readonly registrar: IpcRegistrar;
@@ -19,6 +19,14 @@ export interface SupportIpcDependencies {
   /** Removes a staged restore the listener declined. */
   readonly discardStaged: () => void;
   readonly relaunch: () => void;
+  /** The folder dialog (a directory chosen by the listener), or `undefined` when cancelled. */
+  readonly pickBackupFolder: () => Promise<string | undefined>;
+  readonly folderBackup: {
+    status(): BackupFolderStatusDto;
+    chooseFolder(folder: string): BackupFolderStatusDto;
+    setAuto(auto: boolean): BackupFolderStatusDto;
+    runNow(): Promise<{ readonly fileName: string; readonly summary: BackupSummary } | undefined>;
+  };
   readonly report: () => { readonly text: string; readonly logFolder: string };
   readonly openFolder: (folder: string) => Promise<boolean>;
   readonly fileName: (file: string) => string;
@@ -64,6 +72,26 @@ export function registerSupportIpc(dependencies: SupportIpcDependencies): void {
     return { outcome: 'restarting' as const, summary: dto(staged.summary) };
   });
 
+  register('backup:folderStatus', () => dependencies.folderBackup.status());
+  register('backup:chooseFolder', async () => {
+    const folder = await dependencies.pickBackupFolder();
+    return folder === undefined ? dependencies.folderBackup.status() : dependencies.folderBackup.chooseFolder(folder);
+  });
+  registrar.handle('backup:setAuto', async (event, raw) => {
+    try {
+      if (!isTrustedSender(event)) throw new ForbiddenSenderError();
+      if (!isRecord(raw)) throw new InvalidRequestError('The request must be an object.');
+      rejectUnknownKeys(raw, ['auto']);
+      if (typeof raw.auto !== 'boolean') throw new InvalidRequestError('"auto" must be true or false.');
+      return { ok: true as const, value: dependencies.folderBackup.setAuto(raw.auto) };
+    } catch (error) {
+      return { ok: false as const, error: toIpcError(error, 'backup:setAuto', log) };
+    }
+  });
+  register('backup:runNow', async () => {
+    const result = await dependencies.folderBackup.runNow();
+    return result === undefined ? { outcome: 'no-folder' as const } : { outcome: 'saved' as const, fileName: result.fileName, summary: dto(result.summary) };
+  });
   register('support:report', () => dependencies.report());
   register('support:openLogFolder', async () => ({ opened: await dependencies.openFolder(dependencies.report().logFolder) }));
 }

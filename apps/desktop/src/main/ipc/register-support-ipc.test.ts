@@ -16,6 +16,13 @@ function setup(overrides: Partial<SupportIpcDependencies> = {}) {
     confirmRestore: async () => true,
     discardStaged: () => { calls.push('discard'); },
     relaunch: () => { calls.push('relaunch'); },
+    pickBackupFolder: async () => 'D:\\Drive\\Backups',
+    folderBackup: {
+      status: () => ({ folder: 'D:\\Drive\\Backups', auto: false, lastBackupAt: undefined, lastError: undefined }),
+      chooseFolder: (folder) => { calls.push(`folder:${folder}`); return { folder, auto: false, lastBackupAt: undefined, lastError: undefined }; },
+      setAuto: (auto) => { calls.push(`auto:${String(auto)}`); return { folder: 'D:\\Drive\\Backups', auto, lastBackupAt: undefined, lastError: undefined }; },
+      runNow: async () => ({ fileName: 'RAAG-library-2026-12-24-1200.raagbackup', summary }),
+    },
     report: () => ({ text: 'report', logFolder: 'C:\\logs' }),
     openFolder: async () => true,
     fileName: (file) => file.split('\\').pop() ?? file,
@@ -30,7 +37,7 @@ function setup(overrides: Partial<SupportIpcDependencies> = {}) {
 describe('support IPC', () => {
   it('refuses every call that does not come from the app window', async () => {
     const { call } = setup();
-    for (const channel of ['backup:export', 'backup:import', 'support:report', 'support:openLogFolder']) expect((await call(channel, 'other')).ok).toBe(false);
+    for (const channel of ['backup:export', 'backup:import', 'backup:folderStatus', 'backup:chooseFolder', 'backup:runNow', 'support:report', 'support:openLogFolder']) expect((await call(channel, 'other')).ok).toBe(false);
   });
   it('exports to the file the listener picked, and cancelling does nothing', async () => {
     const { call, calls } = setup();
@@ -61,5 +68,17 @@ describe('support IPC', () => {
     const { call } = setup();
     expect((await call('support:report')).value).toEqual({ text: 'report', logFolder: 'C:\\logs' });
     expect((await call('support:openLogFolder')).value).toEqual({ opened: true });
+  });
+
+  it('backup folder: only the system dialog supplies the path; auto-backup takes a strict boolean; strangers are refused', async () => {
+    const { call, calls } = setup();
+    expect((await call('backup:chooseFolder')).value).toMatchObject({ folder: 'D:\\Drive\\Backups' });
+    expect(calls).toContain('folder:D:\\Drive\\Backups');
+    expect((await call('backup:chooseFolder', 'ok', { folder: 'C:\\Windows' })).ok).toBe(false);
+    expect((await call('backup:setAuto', 'ok', { auto: true })).value).toMatchObject({ auto: true });
+    for (const bad of [undefined, null, 'yes', { auto: 'true' }, { auto: true, extra: 1 }, { auto: 1 }]) expect((await call('backup:setAuto', 'ok', bad)).ok).toBe(false);
+    expect((await call('backup:setAuto', 'stranger', { auto: true })).ok).toBe(false);
+    expect((await call('backup:runNow')).value).toMatchObject({ outcome: 'saved', fileName: 'RAAG-library-2026-12-24-1200.raagbackup' });
+    expect((await call('backup:folderStatus', 'stranger')).ok).toBe(false);
   });
 });

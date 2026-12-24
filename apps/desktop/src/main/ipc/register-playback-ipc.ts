@@ -34,7 +34,7 @@ export interface PlaybackIpcDependencies {
   /** Lyrics and artwork for a track, found behind the same media-access checks as the audio. */
   readonly sidecars: TrackSidecars;
   /** Removes solid bars from a cover for display (returns undefined when there is nothing to remove). */
-  readonly trimCover?: (bytes: Uint8Array) => Uint8Array | undefined;
+  readonly trimCover?: (bytes: Uint8Array) => Uint8Array | undefined | Promise<Uint8Array | undefined>;
   /** The native "choose a lyrics file" dialog: the chosen path, or `undefined` when the listener cancelled. The renderer never supplies a path. */
   readonly pickLyricsFile: () => Promise<string | undefined>;
   /** The native "choose a picture" dialog for a track's cover (v0.11.3): the chosen path, or `undefined` when cancelled. */
@@ -149,7 +149,7 @@ export function registerPlaybackIpc(dependencies: PlaybackIpcDependencies): void
   register('track:getArtwork', validateTrackRef, async ({ trackId }) => {
     const result = await sidecars.getArtwork(trackId);
     if (result.status !== 'found') return { status: result.status };
-    const trimmed = trimCover?.(result.bytes);
+    const trimmed = await trimCover?.(result.bytes);
     const [mime, bytes] = trimmed === undefined ? [result.mimeType, result.bytes] : ['image/jpeg', trimmed];
     return { status: 'found', dataUrl: `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`, ...(result.custom === true && { custom: true as const }) };
   });

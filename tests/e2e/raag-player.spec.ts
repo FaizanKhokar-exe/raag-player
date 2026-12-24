@@ -4,7 +4,7 @@ import zlib from 'node:zlib';
 import { test, expect, type Page } from '@playwright/test';
 import { launchApp, pickFolders } from './helpers.js';
 import { makeSandbox, waitPlaying, audioOf, placeLyrics, openQueue, queueTitles, type Sandbox } from './library-fixture.js';
-import { artworkWavBytes } from './media-fixtures.js';
+import { artworkWavBytes, wavBytes } from './media-fixtures.js';
 
 /**
  * RAAG Player in the real Electron app: the rebuilt UI end to end (library, thumbnails, favourites, playlists,
@@ -1036,6 +1036,48 @@ test('fullscreen: F toggles it, Esc closes Now Playing but never leaves fullscre
   await app.close();
 });
 
+test('covers: a WebP picture next to a song shows in the lists too (Electron cannot decode WebP itself)', async () => {
+  const folder = path.join(box.music, 'webp-album');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'Webp Song.wav'), wavBytes(20)); // no embedded picture: the folder's cover.webp is the only art
+  fs.writeFileSync(path.join(folder, 'cover.webp'), Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAvP8APAAdQmXIXqv8BICH8f69F9D/1AwA=', 'base64'));
+  const { app, window } = await openApp(1);
+  await expect(rowFor(window, 'Webp Song').getByTestId('cover')).toHaveAttribute('data-state', 'image', { timeout: 15_000 });
+  await app.close();
+});
+
+test('backup folder: a chosen folder receives a verified backup (no half-written file left), the choice is remembered after a restart, and old automatic backups are trimmed to seven', async () => {
+  const folder = path.join(box.sandbox, 'cloud-sync');
+  fs.mkdirSync(folder, { recursive: true });
+  for (let day = 1; day <= 8; day += 1) fs.writeFileSync(path.join(folder, `RAAG-library-2026-11-0${day}-0900.raagbackup`), 'old');
+  fs.writeFileSync(path.join(folder, 'my-own.raagbackup'), 'mine');
+  const first = await openApp();
+  await pickFolders(first.app, folder);
+  await first.window.getByTestId('nav-settings').click();
+  await first.window.getByTestId('settings-tab-backup').click();
+  await first.window.getByTestId('backup-folder-choose').click();
+  await expect(first.window.getByTestId('backup-folder-path')).toHaveText(folder);
+  await first.window.getByTestId('backup-folder-now').click();
+  await expect(first.window.getByTestId('backup-folder-note')).toContainText('RAAG-library-', { timeout: 15_000 });
+  const names = fs.readdirSync(folder);
+  const ours = names.filter((name) => /^RAAG-library-.*\.raagbackup$/.test(name));
+  expect(ours).toHaveLength(7);
+  expect(names).toContain('my-own.raagbackup');
+  expect(names.some((name) => name.endsWith('.partial'))).toBe(false);
+  const newest = ours[ours.length - 1]!;
+  expect(fs.readFileSync(path.join(folder, newest)).subarray(0, 15).toString('latin1')).toBe('SQLite format 3');
+  await first.window.getByRole('switch', { name: 'Back up automatically' }).click();
+  await expect(first.window.getByRole('switch', { name: 'Back up automatically' })).toHaveAttribute('aria-checked', 'true');
+  await first.app.close();
+
+  const second = await launchApp({ userDataDir: box.userData });
+  await second.window.getByTestId('nav-settings').click();
+  await second.window.getByTestId('settings-tab-backup').click();
+  await expect(second.window.getByTestId('backup-folder-path')).toHaveText(folder);
+  await expect(second.window.getByRole('switch', { name: 'Back up automatically' })).toHaveAttribute('aria-checked', 'true');
+  await second.app.close();
+});
+
 test('backup: a library backup is written where the listener chose; a file that is not a backup is refused; the problem report has no music names', async () => {
   const target = path.join(box.sandbox, 'mine.raagbackup');
   const notBackup = path.join(box.sandbox, 'notes.txt');
@@ -1197,8 +1239,9 @@ test('Lyrics: "Jump to now" stays hidden while following, shows after scrolling 
   // Pressed (mouse held down) it must stay put: the press feedback once threw it to the right.
   await expect.poll(async () => (await jump.boundingBox())?.width ?? 0).toBeGreaterThan(40);
   await window.waitForTimeout(700); // the button finishes sliding in
-  const resting = await jump.boundingBox();
   await jump.hover();
+  await window.waitForTimeout(400);
+  const resting = await jump.boundingBox(); // hovered, not yet pressed: only the pressed state is under test
   await window.mouse.down();
   await window.waitForTimeout(250);
   const pressed = await jump.boundingBox();
