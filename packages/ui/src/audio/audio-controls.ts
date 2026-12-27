@@ -2,6 +2,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { PlaybackStoreApi } from '../playback/playback-store.js';
 import type { PrefsStoreApi } from '../prefs/prefs-store.js';
 import type { AudioEngine } from './audio-engine.js';
+import { effectiveRate } from './soundlab.js';
+import type { SoundLabStoreApi } from './soundlab-store.js';
 
 /**
  * Playback speed, the equaliser and the sleep timer - the "listening controls" that sit on top of the playback
@@ -49,6 +51,8 @@ export interface AudioControlsDependencies {
   readonly engine: AudioEngine;
   readonly prefs: PrefsStoreApi;
   readonly playback: Pick<PlaybackStoreApi, 'getState' | 'subscribe'>;
+  /** v0.31.0: SoundLab. Optional so older callers and tests keep working. */
+  readonly soundLab?: Pick<SoundLabStoreApi, 'getState' | 'subscribe'>;
   readonly now?: () => number;
   readonly setInterval?: (handler: () => void, ms: number) => unknown;
   readonly clearInterval?: (handle: unknown) => void;
@@ -72,7 +76,7 @@ export function fadeLevel(input: { positionMs: number; durationMs: number | unde
 }
 
 export function createAudioControls(dependencies: AudioControlsDependencies): AudioControlsApi {
-  const { audio, engine, prefs, playback } = dependencies;
+  const { audio, engine, prefs, playback, soundLab } = dependencies;
   const now = dependencies.now ?? Date.now;
   const startTicker = dependencies.setInterval ?? ((handler, ms) => setInterval(handler, ms));
   const stopTicker = dependencies.clearInterval ?? ((handle) => clearInterval(handle as ReturnType<typeof setInterval>));
@@ -122,7 +126,8 @@ export function createAudioControls(dependencies: AudioControlsDependencies): Au
         if (ready) {
           engine.resume();
           pushEq();
-          engine.setSpatial(prefs.getState().spatial);
+          pushSpatial();
+          pushLab();
           engine.setBoost(prefs.getState().volumeBoost);
         }
         if (ready !== get().engineReady) set({ engineReady: ready });
@@ -140,9 +145,21 @@ export function createAudioControls(dependencies: AudioControlsDependencies): Au
   }
   function pushSpeed(): void {
     const { speed } = prefs.getState();
-    audio.defaultPlaybackRate = speed; // a media element falls back to this on every load
-    audio.playbackRate = speed;
-    audio.preservesPitch = true;
+    const lab = soundLab?.getState().params;
+    const rate = lab === undefined ? speed : effectiveRate(speed, lab);
+    audio.defaultPlaybackRate = rate; // a media element falls back to this on every load
+    audio.playbackRate = rate;
+    // SoundLab can ask for tape-style speed (pitch follows speed); the player's own speed always keeps the pitch.
+    audio.preservesPitch = lab === undefined || lab.keepPitch || lab.speed === 1;
+  }
+  /** The player's 8D switch OR a SoundLab preset that wants 8D. */
+  function pushSpatial(): void {
+    const base = prefs.getState().spatial;
+    const wanted = soundLab?.getState().params.eightD === true;
+    engine.setSpatial(wanted && !base.enabled ? { ...base, enabled: true } : base);
+  }
+  function pushLab(): void {
+    if (soundLab !== undefined) engine.setSoundLab(soundLab.getState().params);
   }
 
   // Smart fade: ~10 times a second, only does work when a fade is asked for (or one just ended and the level must return to 1).
@@ -163,8 +180,14 @@ export function createAudioControls(dependencies: AudioControlsDependencies): Au
   const stopPrefs = prefs.subscribe((state, previous) => {
     if (state.speed !== previous.speed) pushSpeed();
     if (state.eqEnabled !== previous.eqEnabled || state.eqGains !== previous.eqGains) pushEq();
-    if (state.spatial !== previous.spatial) engine.setSpatial(state.spatial);
+    if (state.spatial !== previous.spatial) pushSpatial();
     if (state.volumeBoost !== previous.volumeBoost) engine.setBoost(state.volumeBoost);
+  });
+  const stopLab = soundLab?.subscribe((state, previous) => {
+    if (state.params === previous.params) return;
+    pushSpeed();
+    pushSpatial();
+    pushLab();
   });
   const stopPlayback = playback.subscribe((state, previous) => {
     const id = state.session?.current?.track.id;
@@ -180,6 +203,7 @@ export function createAudioControls(dependencies: AudioControlsDependencies): Au
     dispose() {
       clearInterval(fadeTimer);
       stopPrefs();
+      stopLab?.();
       stopPlayback();
       if (ticker !== undefined) stopTicker(ticker);
       ticker = undefined;

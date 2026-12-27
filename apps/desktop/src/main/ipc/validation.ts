@@ -1,5 +1,5 @@
 import { isSortDirection, isTrackSortField } from '@raag/domain';
-import type { RemoveRootRequest, StartScanRequest, TrackSortDto } from '@raag/shared';
+import type { RemoveRootRequest, StartScanRequest, TrackSortDto, TrashTracksRequest } from '@raag/shared';
 
 /** The renderer is untrusted: TypeScript types are erased at runtime, so every
  *  request is checked here, at the trust boundary, before it reaches the
@@ -52,6 +52,23 @@ export function validateRemoveRoot(raw: unknown): RemoveRootRequest {
   if (!isRecord(raw)) throw new InvalidRequestError('Expected an object with a "rootId".');
   rejectUnknownKeys(raw, ['rootId']);
   return { rootId: idField(raw, 'rootId') };
+}
+
+/** At most this many songs in one delete: a bigger selection is a mistake or an attack, not a use. */
+export const MAX_TRASH_TRACKS = 1_000;
+
+export function validateTrashTracks(raw: unknown): TrashTracksRequest {
+  if (!isRecord(raw)) throw new InvalidRequestError('Expected an object with "trackIds".');
+  rejectUnknownKeys(raw, ['trackIds']);
+  const ids = raw.trackIds;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_TRASH_TRACKS) {
+    throw new InvalidRequestError(`"trackIds" must hold 1 to ${MAX_TRASH_TRACKS} ids.`);
+  }
+  const trackIds = ids.map((id: unknown) => {
+    if (typeof id !== 'string' || id.length !== UUID_LENGTH) throw new InvalidRequestError('"trackIds" must hold valid ids.');
+    return id;
+  });
+  return { trackIds };
 }
 
 export function validateStartScan(raw: unknown): StartScanRequest {

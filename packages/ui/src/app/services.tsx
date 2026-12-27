@@ -1,3 +1,4 @@
+import type { SoundLabState, SoundLabStoreApi } from '../audio/soundlab-store.js';
 import type { IntroStoreApi } from '../brand/intro-store.js';
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
@@ -33,6 +34,8 @@ export interface AppServices {
   readonly collections: CollectionsStoreApi;
   readonly wallpaper: WallpaperStoreApi;
   readonly audioControls: AudioControlsApi;
+  /** SoundLab: the active transformation and the panel. */
+  readonly soundLab: SoundLabStoreApi;
   readonly engine: AudioEngine;
   readonly visuals: VisualBus;
   /** The analysed beat map of the playing song; also tells Settings how the beat is being followed. */
@@ -61,6 +64,9 @@ export function usePrefs<T>(selector: (state: PrefsState) => T): T {
 }
 export function useUpdates<T>(selector: (state: UpdateState & UpdateActions) => T): T {
   return useStore(useServices().updates, selector);
+}
+export function useSoundLab<T>(selector: (state: SoundLabState) => T): T {
+  return useStore(useServices().soundLab, selector);
 }
 export function useAudioControls<T>(selector: (state: AudioControlsState) => T): T {
   return useStore(useServices().audioControls as StoreApi<AudioControlsState>, selector);

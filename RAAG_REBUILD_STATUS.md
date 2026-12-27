@@ -1260,3 +1260,12 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - **Security:** electron 44.4.5 -> 44.13.3, electron-updater 6.6.2 -> 6.8.11, electron-builder 26.15.3 -> 26.18.0, `semver@7` override >= 7.8.6. `docs/SECURITY_REVIEW.md`.
 - **Test fix:** the "Jump to now" e2e measures after hover (the button was still sliding in).
 - **Verified (Linux):** eslint, tsc -b, 2708 unit tests, e2e. **Not verified:** Windows; a real Google Drive/OneDrive folder; Electron 44.13 on Windows.
+
+
+## Phase 40 - v0.31.0 (SoundLab, Recycle Bin delete, big-library speed, cloud-backup core)
+- **SoundLab:** `audio/soundlab.ts` (model, 45 presets, sanitising), `soundlab-chain.ts` (Web Audio graph, built only while active), `soundlab-store.ts`, `SoundLabPanel.tsx`; engine gets a pass-through stage between EQ/8D and the analyser. Speed = media element rate (+ preservesPitch); pitch = delay-line shifter; Reverse playback deliberately NOT offered (not possible in real time with a media element).
+- **Measured (Chromium OfflineAudioContext, tests/e2e/soundlab-dsp.spec.ts):** pitch within 2.5% for +-12 semitones, tone/width/pan/chop/echo/reverb/vinyl/distortion behave as named, every preset finite and <= full scale, all 40+ chain presets differ, no leaked sources.
+- **Recycle Bin:** `library:trashTracks` (ids only, native confirm, `shell.trashItem`, root check, per-file failures reported), Delete key + menu, playing file released first.
+- **Perf:** `content-visibility` on grid cards and queue rows, grid animation limited; albums long tasks 3 -> 1 (Linux, 300 songs). Persistent thumbnail disk cache NOT done yet.
+- **Cloud backup:** docs/CLOUD_BACKUP_PLAN.md + `infrastructure/src/cloud` (22 tests). Needs the owner's Google Cloud OAuth client before sign-in/Drive can be built and tested.
+- **Not verified:** Windows, real Recycle Bin, real speakers, real Google.

@@ -183,6 +183,8 @@ export interface PlaybackActions {
   playQueueItem(index: number, trackId: string): Promise<void>;
   removeFromQueue(index: number, trackId: string): Promise<void>;
   moveQueueItem(index: number, trackId: string, toIndex: number): Promise<void>;
+  /** v0.31.0: lets go of the audio file when the loaded song is one of `trackIds` (a file in use cannot be moved to the recycle bin). */
+  releaseTracks(trackIds: readonly string[]): void;
   /** Empties the queue except the current track (main decides; see the domain rule `clearQueue`). */
   clearQueue(): Promise<void>;
 }
@@ -771,6 +773,10 @@ export function createPlaybackStore(bridge: RaagBridge, audio: AudioLike, option
 
       moveQueueItem(index, trackId, toIndex) {
         return runCommand(() => call('playback:moveQueueItem', { index, trackId, toIndex }));
+      },
+
+      releaseTracks(trackIds) {
+        if (loadedTrackId !== undefined && trackIds.includes(loadedTrackId)) unloadSource();
       },
 
       clearQueue() {

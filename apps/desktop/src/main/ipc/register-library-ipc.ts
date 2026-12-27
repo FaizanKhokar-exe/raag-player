@@ -12,7 +12,7 @@ import {
 import { ForbiddenSenderError, toIpcError } from './ipc-errors.js';
 import { validateGetGroup, validateListGroups } from './browse-validation.js';
 import { toGroupDto, toLibrarySummaryDto } from './browse-dto-mappers.js';
-import { validateListTracks, validateNoRequest, validateRemoveRoot, validateSearch, validateStartScan } from './validation.js';
+import { validateListTracks, validateNoRequest, validateRemoveRoot, validateSearch, validateStartScan, validateTrashTracks } from './validation.js';
 
 /** The slice of `ipcMain` the handlers need. A thin adapter in main/index.ts
  *  supplies the real one; tests supply a fake - so nothing here imports Electron. */
@@ -26,6 +26,10 @@ export interface LibraryIpcDependencies {
   readonly application: LibraryApplication;
   /** Shows the OS folder picker; resolves the chosen folder, or `undefined` if cancelled. */
   readonly pickFolder: () => Promise<string | undefined>;
+  /** v0.31.0: moves one file to the recycle bin (Electron `shell.trashItem`). Rejects when it could not. */
+  readonly trashItem: (filePath: string) => Promise<void>;
+  /** v0.31.0: the native "move N songs to the recycle bin?" question. `true` = the user agreed. */
+  readonly confirmTrash: (request: { readonly count: number; readonly names: readonly string[] }) => Promise<boolean>;
   /** Whether a call came from the application's own window. */
   readonly isTrustedSender: (event: unknown) => boolean;
   /** Where unexpected errors go (the main-process log). Never the renderer. */
@@ -42,7 +46,7 @@ type Value<K extends LibraryChannel> = Extract<IpcResponse<K>, { ok: true }>['va
  * service graph - everything goes through the one `LibraryApplication`.
  */
 export function registerLibraryIpc(dependencies: LibraryIpcDependencies): void {
-  const { registrar, application, pickFolder, isTrustedSender, log } = dependencies;
+  const { registrar, application, pickFolder, trashItem, confirmTrash, isTrustedSender, log } = dependencies;
 
   function register<K extends LibraryChannel, R>(
     channel: K,
@@ -71,6 +75,18 @@ export function registerLibraryIpc(dependencies: LibraryIpcDependencies): void {
   });
 
   register('library:removeRoot', validateRemoveRoot, (request) => application.removeRoot(request.rootId));
+
+  register('library:trashTracks', validateTrashTracks, async ({ trackIds }) => {
+    const wanted = new Set(trackIds);
+    const names = application
+      .listTracks()
+      .filter((track) => wanted.has(track.id))
+      .slice(0, 5)
+      .map((track) => (track.artist === '' ? track.title : `${track.title} - ${track.artist}`));
+    if (!(await confirmTrash({ count: wanted.size, names }))) return { cancelled: true, trashed: [], failed: [] };
+    const outcome = await application.trashTracks([...wanted], trashItem);
+    return { cancelled: false, trashed: outcome.trashed, failed: outcome.failed };
+  });
 
   register('library:startScan', validateStartScan, (request) =>
     application.startScan(request.rootId === undefined ? {} : { rootId: request.rootId }),

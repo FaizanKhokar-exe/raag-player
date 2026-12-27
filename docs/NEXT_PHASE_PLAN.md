@@ -31,3 +31,9 @@
 - Optional supporter perks without a server: a signed licence file (Ed25519, verified offline) you issue by hand to donors; unlocks cosmetic extras only (themes, icons). Manual work, easy to share, so keep it honour-based.
 - Not recommended: ads or tracking in a music player; selling user data.
 - Honest expectation: a small free desktop app usually earns little; the value is the portfolio / brand / reach.
+
+
+## After v0.31.0
+1. Cloud backup: owner creates the Google Cloud OAuth client (docs/CLOUD_BACKUP_PLAN.md §3), then build loopback sign-in + safeStorage tokens, Drive resumable client, Settings > Cloud Backup, restore preview UI.
+2. Persistent thumbnail cache on disk (faster start with many songs).
+3. SoundLab: Windows listening pass; tune presets by ear.

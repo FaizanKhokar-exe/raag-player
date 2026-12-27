@@ -100,6 +100,8 @@ import type {
   ListTracksResponse,
   RemoveRootRequest,
   RemoveRootResponse,
+  TrashTracksRequest,
+  TrashTracksResponse,
   ScanStateDto,
   SearchTracksRequest,
   SearchTracksResponse,
@@ -114,6 +116,7 @@ export interface LibraryIpcContract {
   /** Opens the OS folder picker in the main process; the renderer supplies no path. */
   'library:addRoot': { request: void; response: IpcResult<AddRootResponse> };
   'library:removeRoot': { request: RemoveRootRequest; response: IpcResult<RemoveRootResponse> };
+  'library:trashTracks': { request: TrashTracksRequest; response: IpcResult<TrashTracksResponse> };
   /** Starts a scan in the background and returns at once; follow it with the scan events. */
   'library:startScan': { request: StartScanRequest; response: IpcResult<StartScanResponse> };
   'library:cancelScan': { request: void; response: IpcResult<CancelScanResponse> };
@@ -252,6 +255,7 @@ export const IPC_INVOKE_CHANNELS = [
   'library:listRoots',
   'library:addRoot',
   'library:removeRoot',
+  'library:trashTracks',
   'library:startScan',
   'library:cancelScan',
   'library:getScanState',

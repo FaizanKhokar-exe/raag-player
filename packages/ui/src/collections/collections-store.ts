@@ -38,6 +38,8 @@ export interface CollectionsState {
   /** Adds the songs in `duplicates` again (the listener confirmed) and clears the prompt. */
   addDuplicatesAgain(): Promise<void>;
   dismissDuplicates(): void;
+  /** v0.31.0: one line for the toast from outside the store (e.g. the result of deleting songs). */
+  announce(text: string, tone?: 'ok' | 'error'): void;
   dismissNotice(): void;
 }
 export type CollectionsStoreApi = StoreApi<CollectionsState>;
@@ -211,6 +213,10 @@ export function createCollectionsStore(bridge: RaagBridge): CollectionsStoreApi 
         const result = await call('playlists:moveEntry', { playlistId, entryId, toIndex });
         if (!result.ok) return say(result.error.message, 'error');
         set({ playlist: { status: 'ready', playlistId, playlist: result.value.playlist, entries: result.value.entries } });
+      },
+
+      announce(text, tone = 'ok') {
+        say(text, tone);
       },
 
       dismissNotice() {

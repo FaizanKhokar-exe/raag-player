@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { ORIGINAL } from './soundlab.js';
+import { describe, expect, it, vi } from 'vitest';
 import { createBeatAnalyzer, logBars } from './beat-detector.js';
 import { createAudioEngine, type AnalyserLike, type AudioContextLike, type BiquadLike, type GainLike } from './audio-engine.js';
 import { EQ_BANDS, EQ_PRESETS, clampDb, matchPreset, preampFor } from './eq-presets.js';
@@ -199,9 +200,31 @@ describe('audio engine', () => {
     expect(fake.filters).toHaveLength(10);
     expect(fake.filters[0]!.type).toBe('lowshelf');
     expect(fake.filters[9]!.type).toBe('highshelf');
-    expect(fake.connections).toHaveLength(10 + 1 + 1 + 1 + 1); // source->f0 ... f9->gain, gain->analyser, analyser->fade, fade->destination
+    expect(fake.connections).toHaveLength(10 + 1 + 2 + 1 + 1 + 1); // source->f0 ... f9->gain, gain->SoundLab entry, entry->exit (untouched = a plain wire), exit->analyser, analyser->fade, fade->destination
     expect(fake.connections.at(-1)![1]).toBe(fake.context.destination);
     expect(engine.binHz).toBeCloseTo(44_100 / 1024);
+  });
+  it('SoundLab: the original sound builds nothing; an effect the browser cannot build falls back to the untouched path and reports it', () => {
+    vi.useFakeTimers();
+    try {
+      const fake = fakeContext();
+      const errors: unknown[] = [];
+      const engine = createAudioEngine({ element: {}, createContext: () => fake.context, onError: (e) => errors.push(e) });
+      engine.setSoundLab(ORIGINAL); // before the graph exists: remembered
+      engine.connect();
+      engine.setSoundLab(ORIGINAL);
+      vi.advanceTimersByTime(100);
+      expect(engine.soundLabActive).toBe(false);
+      const before = fake.connections.length;
+      engine.setSoundLab({ ...ORIGINAL, reverb: 0.5 }); // the fake context has no convolver / delay: the chain cannot be built
+      vi.advanceTimersByTime(100);
+      expect(engine.soundLabActive).toBe(false);
+      expect(errors).toHaveLength(1);
+      expect(fake.connections.length).toBeGreaterThanOrEqual(before); // the plain wire is (still) connected: the song is never silenced
+      engine.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('applies gains only while enabled, with automatic headroom', () => {
     const fake = fakeContext();

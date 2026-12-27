@@ -15,7 +15,8 @@ import { useAudioControls, usePrefs, useServices, useUi } from './services.js';
 
 /** The player bar. Opaque (never see-through over the content), always the same height, every control a real button. */
 export function Dock() {
-  const { prefs, playback, collections, ui, audioControls, thumbnails } = useServices();
+  const { prefs, playback, collections, ui, audioControls, thumbnails, soundLab } = useServices();
+  const labActive = useStore(soundLab, (st) => st.active);
   const actions = useActions();
   const nowPlayingStore = useNowPlayingStoreApi();
   const customCover = useNowPlaying((s) => s.artwork.custom === true);
@@ -134,6 +135,9 @@ export function Dock() {
         </button>
         <button type="button" className="nx-icon-btn" aria-label={spatialOn ? '8D audio: on' : '8D audio: off'} data-keys="D" data-active={spatialOn} data-testid="player-8d" onClick={() => prefs.getState().setSpatial({ enabled: !spatialOn })}>
           <Icon name="headphones" size={19} />
+        </button>
+        <button type="button" className="nx-icon-btn" aria-label={labActive ? 'SoundLab: effect on' : 'SoundLab'} data-active={labActive} data-testid="player-soundlab" onClick={() => soundLab.getState().setOpen(!soundLab.getState().open)}>
+          <Icon name="sparkles" size={19} />
         </button>
         <button ref={speedButton} type="button" className="nx-icon-btn" aria-label={`Playback speed ${speed}×`} data-active={speed !== 1} data-testid="player-speed" onClick={() => ui.getState().openPopover({ kind: 'speed', anchor: anchorOf(speedButton.current) })}>
           <Icon name="speed" size={19} />

@@ -93,7 +93,9 @@ export function NowPlayingScreen() {
 }
 
 function NowPlayingLayer({ closing }: { closing: boolean }) {
-  const { ui, playback, collections, theme, audioControls, prefs } = useServices();
+  const { ui, playback, collections, theme, audioControls, prefs, soundLab } = useServices();
+  const labOpen = useStore(soundLab, (st) => st.open);
+  const labActive = useStore(soundLab, (st) => st.active);
   const layout = useUi((s) => s.nowPlayingLayout);
   const root = useRef<HTMLDivElement | null>(null);
   const topBar = useRef<HTMLDivElement | null>(null);
@@ -154,6 +156,9 @@ function NowPlayingLayer({ closing }: { closing: boolean }) {
       </div>
 
       <NowPlayingStatus shown={!topShown} />
+      <button type="button" className="nx-soundlab-edge" aria-label="SoundLab" aria-pressed={labOpen} data-active={labActive} data-testid="np-soundlab" onClick={() => soundLab.getState().setOpen(!labOpen)}>
+        <Icon name="sparkles" size={20} />
+      </button>
 
       <div className="nx-np-stage">
         <div className="nx-np-left">

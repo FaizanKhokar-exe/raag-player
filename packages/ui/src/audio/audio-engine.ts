@@ -1,4 +1,6 @@
 import { EQ_BANDS, clampDb, preampFor } from './eq-presets.js';
+import { createSoundLabChain, type SoundLabChain } from './soundlab-chain.js';
+import { needsChain, ORIGINAL, type SoundLabParams } from './soundlab.js';
 import { ORBIT_RADIUS, SPATIAL_DEFAULT, roomImpulse, swingFor, type SpatialConfig } from './spatial.js';
 
 /**
@@ -33,6 +35,14 @@ export interface AudioEngine {
    */
   setBoost(factor: number): void;
   readonly boostAvailable: boolean;
+  /**
+   * SoundLab (v0.31.0): applies a transformation (reverb, echo, tone, pitch, width, ...) between the EQ/8D stage and the analyser.
+   * Nothing is built while the parameters change nothing; the stage is removed completely when they return to the original.
+   * Speed is not here: it is the media element's playbackRate (see audio-controls). No-op until the graph exists; applied when it is built.
+   */
+  setSoundLab(params: SoundLabParams): void;
+  /** True while a SoundLab chain is built (for tests and the "active" indicator's honesty). */
+  readonly soundLabActive: boolean;
   /**
    * Where the 8D sound is right now, on the same clock the audio runs on (not a separate animation): `x` -1 (left) .. 1 (right),
    * `y` -1 (in front of the head) .. 1 (behind). `undefined` while there is no 8D graph. Used to draw the live orbit.
@@ -176,6 +186,11 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   // The orbit angle is the integral of the oscillator frequency. It is accumulated here (at every speed change) so the picture can ask
   // "where is the sound now" without reading anything back from the audio thread.
   let boostFactor = 1;
+  let lab: SoundLabParams = ORIGINAL;
+  let labIn: GainLike | undefined;
+  let labOut: GainLike | undefined;
+  let labChain: SoundLabChain | undefined;
+  let labTimer: ReturnType<typeof setTimeout> | undefined;
   let boostGain: GainLike | undefined;
   let limiter: CompressorLike | undefined;
   let orbitPhase = 0;
@@ -257,6 +272,53 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     limiter.release.value = 0.12;
   }
 
+  /** Plugs the SoundLab chain in (or removes it) behind a very short dip, so switching never clicks. */
+  function applyLab(): void {
+    if (context === undefined || labIn === undefined || labOut === undefined) return;
+    const want = needsChain(lab);
+    if (want && labChain !== undefined) {
+      labChain.update(lab);
+      return;
+    }
+    if (!want && labChain === undefined) return;
+    const created = context;
+    const out = labOut;
+    const inn = labIn;
+    ease(created, out.gain, 0, 0.008);
+    if (labTimer !== undefined) clearTimeout(labTimer);
+    labTimer = setTimeout(() => {
+      labTimer = undefined;
+      if (context !== created) return;
+      try {
+        if (needsChain(lab)) {
+          if (labChain === undefined) {
+            labChain = createSoundLabChain(created as unknown as BaseAudioContext, lab);
+            inn.disconnect(out);
+            inn.connect(labChain.input);
+            labChain.output.connect(out as unknown as AudioNode);
+          } else labChain.update(lab);
+        } else if (labChain !== undefined) {
+          labChain.dispose();
+          labChain = undefined;
+          inn.connect(out);
+        }
+      } catch (error) {
+        labChain = undefined;
+        try {
+          inn.connect(out); // never leave the song silent: fall back to the untouched path
+        } catch {
+          /* already connected */
+        }
+        try {
+          options.onError?.(error);
+        } catch {
+          /* nothing sensible is left to do */
+        }
+      }
+      ease(created, out.gain, 1, 0.012);
+    }, 30);
+  }
+
   function applySpatial(): void {
     const graph = spatialGraph;
     if (graph === undefined || context === undefined || preamp === undefined) return;
@@ -320,8 +382,12 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         previous.connect(gain);
         const fade = created.createGain();
         // The 8D branch joins in front of the analyser (the spectrum shows what is heard); a failure there leaves the rest untouched.
+        const entry = created.createGain(); // the SoundLab stage sits between the EQ / 8D and the analyser; untouched it is a plain wire
+        const exit = created.createGain();
+        entry.connect(exit);
+        exit.connect(analysis);
         try {
-          spatialGraph = buildSpatial(created, gain, analysis, spatial);
+          spatialGraph = buildSpatial(created, gain, entry, spatial);
         } catch (error) {
           spatialGraph = undefined;
           try {
@@ -330,7 +396,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
             /* nothing sensible is left to do */
           }
         }
-        if (spatialGraph === undefined) gain.connect(analysis);
+        if (spatialGraph === undefined) gain.connect(entry);
         analysis.connect(fade);
         // Booster: fade -> boost gain -> limiter -> speakers. At 1x the limiter does nothing (ratio 1), so the normal sound is untouched.
         boostGain = undefined;
@@ -350,6 +416,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
           }
         }
         if (boostGain === undefined) fade.connect(created.destination);
+        labIn = entry;
+        labOut = exit;
         fader = fade;
         context = created;
         source = node;
@@ -359,6 +427,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         apply();
         applySpatial();
         applyBoost();
+        applyLab();
         return true;
       } catch (error) {
         failed = true; // do not retry a broken graph on every frame; playback keeps its normal output
@@ -392,6 +461,13 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     setBoost(factor) {
       boostFactor = Math.min(2, Math.max(1, Number.isFinite(factor) ? factor : 1));
       applyBoost();
+    },
+    setSoundLab(params) {
+      lab = params;
+      applyLab();
+    },
+    get soundLabActive() {
+      return labChain !== undefined;
     },
     get boostAvailable() {
       return boostGain !== undefined;
@@ -433,6 +509,10 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         analyser?.disconnect();
         void context?.close().catch(() => undefined);
         if (spatialTimer !== undefined) clearTimeout(spatialTimer);
+        if (labTimer !== undefined) clearTimeout(labTimer);
+        labChain?.dispose();
+        labIn?.disconnect();
+        labOut?.disconnect();
         spatialGraph?.oscillator.stop?.();
         spatialGraph?.cosine.stop?.();
       } catch {
@@ -444,6 +524,9 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       spatialGraph = undefined;
       boostGain = undefined;
       limiter = undefined;
+      labChain = undefined;
+      labIn = undefined;
+      labOut = undefined;
       source = undefined;
       filters = [];
     },

@@ -32,6 +32,14 @@ import type {
  * playback/queue/lyrics state lives here.
  */
 
+export interface TrashTracksOutcomeView {
+  readonly cancelled: boolean;
+  readonly trashed: number;
+  readonly failed: number;
+  /** Set when the call itself failed. */
+  readonly message?: string;
+}
+
 /** What the UI shows when something failed. Either an `IpcError` from main, or
  *  `unavailable` when the bridge itself could not be reached. */
 export interface UiError {
@@ -145,6 +153,8 @@ export interface LibraryActions {
   /** Opens the OS folder picker in main; the renderer never supplies a path. */
   addRoot(): Promise<void>;
   removeRoot(rootId: string): Promise<void>;
+  /** v0.31.0: asks main to move these songs' FILES to the recycle bin (main shows the confirmation). Song ids only - never a path. */
+  trashTracks(trackIds: readonly string[]): Promise<TrashTracksOutcomeView>;
 
   startScan(rootId?: string): Promise<void>;
   cancelScan(): Promise<void>;
@@ -460,6 +470,12 @@ export function createLibraryStore(bridge: RaagBridge, options: LibraryStoreOpti
           set((s) => ({ roots: s.roots.some((r) => r.id === added.id) ? s.roots : [...s.roots, added] }));
         }
         set({ rootAction: { busy: false, error: undefined } });
+      },
+
+      async trashTracks(trackIds) {
+        const result = await call('library:trashTracks', { trackIds });
+        if (!result.ok) return { cancelled: false, trashed: 0, failed: trackIds.length, message: result.error.message };
+        return { cancelled: result.value.cancelled, trashed: result.value.trashed.length, failed: result.value.failed.length };
       },
 
       async removeRoot(rootId) {

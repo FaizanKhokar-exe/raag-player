@@ -82,7 +82,12 @@ export interface WatcherStatusView {
   readonly lastError: { readonly atMs: number; readonly rootId: string | undefined; readonly message: string } | undefined;
 }
 
-export type LibraryChangeReason = 'scan' | 'watcher' | 'root-added' | 'root-removed';
+export type LibraryChangeReason = 'scan' | 'watcher' | 'root-added' | 'root-removed' | 'tracks-removed';
+
+export interface TrashTracksOutcome {
+  readonly trashed: readonly string[];
+  readonly failed: readonly { readonly trackId: string; readonly reason: 'not-found' | 'outside-library' | 'trash-failed' }[];
+}
 
 export type LibraryApplicationEvent =
   | { readonly type: 'scan-progress'; readonly progress: ScanJobProgress }
@@ -120,6 +125,14 @@ export interface LibraryApplication {
   addRoot(folderPath: string): Promise<RootView>;
   /** Unregisters a root and removes its tracks, atomically. Refused while a scan runs. */
   removeRoot(rootId: string): Promise<{ readonly removedTracks: number }>;
+
+  /**
+   * v0.31.0: moves the song FILES of these tracks to the recycle bin (`trash` is the Electron-side port) and removes
+   * their library rows (playlists, favorites, covers and lyrics rows go with them by foreign-key cascade).
+   * Only a file that sits inside a registered library folder is ever touched; an id that is unknown is reported, not
+   * guessed. One failure never stops the others, and a file whose trashing failed keeps its row.
+   */
+  trashTracks(trackIds: readonly string[], trash: (filePath: string) => Promise<void>): Promise<TrashTracksOutcome>;
 
   /** Starts a background scan of one root, or of every root. Returns at once. */
   startScan(request?: { readonly rootId?: string }): { readonly scanId: string; readonly rootCount: number };
@@ -567,6 +580,35 @@ export function createLibraryApplication(dependencies: LibraryApplicationDepende
       });
       emit({ type: 'library-changed', reason: 'root-removed' });
       return { removedTracks };
+    },
+
+    async trashTracks(trackIds, trash) {
+      const states = new Map(trackRepository.listFileStates().map((state) => [state.id as string, state]));
+      const roots = libraryRootRepository.list();
+      const trashed: string[] = [];
+      const failed: { trackId: string; reason: 'not-found' | 'outside-library' | 'trash-failed' }[] = [];
+      for (const trackId of new Set(trackIds)) {
+        const state = states.get(trackId);
+        if (state === undefined) {
+          failed.push({ trackId, reason: 'not-found' });
+          continue;
+        }
+        if (!roots.some((root) => inside(root.path, state.sourcePath))) {
+          failed.push({ trackId, reason: 'outside-library' });
+          continue;
+        }
+        try {
+          await trash(state.sourcePath);
+        } catch (error) {
+          reportInternal(error);
+          failed.push({ trackId, reason: 'trash-failed' });
+          continue;
+        }
+        trackRepository.delete(state.id);
+        trashed.push(trackId);
+      }
+      if (trashed.length > 0) emit({ type: 'library-changed', reason: 'tracks-removed' });
+      return { trashed, failed };
     },
 
     startScan(request = {}) {

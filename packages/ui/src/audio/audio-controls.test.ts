@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAudioControls, formatRemaining, type AudioElementLike } from './audio-controls.js';
 import type { AudioEngine } from './audio-engine.js';
 import { createPrefsStore } from '../prefs/prefs-store.js';
+import { createSoundLabStore } from './soundlab-store.js';
 
 function setup() {
   const audio: AudioElementLike = { playbackRate: 1, defaultPlaybackRate: 1 };
@@ -12,7 +13,8 @@ function setup() {
     resume: () => void engineCalls.push('resume'),
     setEqEnabled: (e: boolean) => void engineCalls.push(`enabled:${e}`),
     setGains: (g: readonly number[]) => void engineCalls.push(`gains:${g[0]}`),
-    setSpatial: () => undefined,
+    setSpatial: (c: { enabled: boolean }) => void engineCalls.push(`spatial:${c.enabled}`),
+    setSoundLab: (p: { reverb: number; speed: number }) => void engineCalls.push(`lab:${p.reverb}:${p.speed}`),
     setBoost: () => undefined,
     spatialAvailable: false,
   } as unknown as AudioEngine;
@@ -21,17 +23,65 @@ function setup() {
   const playback = createStore<{ session: { current?: { track: { id: string } } } | undefined; pause: () => void }>(() => ({ session: { current: { track: { id: 'a' } } }, pause }));
   let time = 0;
   let tick: (() => void) | undefined;
+  const soundLab = createSoundLabStore(prefs);
   const controls = createAudioControls({
     audio,
     engine,
     prefs,
+    soundLab,
     playback: playback as never,
     now: () => time,
     setInterval: (handler) => ((tick = handler), 1),
     clearInterval: () => (tick = undefined),
   });
-  return { audio, engineCalls, prefs, pause, playback, controls, advance: (ms: number) => { time += ms; tick?.(); } };
+  return { audio, engineCalls, soundLab, prefs, pause, playback, controls, advance: (ms: number) => { time += ms; tick?.(); } };
 }
+
+describe('SoundLab and the audio controls', () => {
+  it('speed: tape-style presets change speed AND pitch, keep-pitch presets only the tempo; both survive a track change; Reset restores 1x', () => {
+    const t = setup();
+    t.soundLab.getState().applyPreset('nightcore');
+    expect(t.audio.playbackRate).toBe(1.4);
+    expect(t.audio.preservesPitch).toBe(false);
+    t.audio.playbackRate = 1; // a load resets it
+    t.playback.setState({ session: { current: { track: { id: 'b' } } } });
+    expect(t.audio.playbackRate).toBe(1.4);
+    t.soundLab.getState().applyPreset('speed-keep');
+    expect(t.audio.playbackRate).toBe(1.25);
+    expect(t.audio.preservesPitch).toBe(true);
+    t.soundLab.getState().reset();
+    expect(t.audio.playbackRate).toBe(1);
+    expect(t.audio.defaultPlaybackRate).toBe(1);
+    expect(t.audio.preservesPitch).toBe(true);
+  });
+  it('multiplies with the speed chosen in the player', () => {
+    const t = setup();
+    t.prefs.getState().setSpeed(1.5);
+    t.soundLab.getState().applyPreset('sped-up'); // 1.25
+    expect(t.audio.playbackRate).toBeCloseTo(1.875);
+  });
+  it('pushes the parameters to the engine on every change (the engine keeps them until its graph exists) and again when it is activated', () => {
+    const t = setup();
+    t.soundLab.getState().applyPreset('reverb');
+    expect(t.engineCalls).toContain('lab:0.35:1');
+    t.engineCalls.length = 0;
+    t.controls.getState().activateEngine();
+    expect(t.engineCalls).toContain('lab:0.35:1');
+    t.soundLab.getState().setParam('reverb', 0.6);
+    expect(t.engineCalls).toContain('lab:0.6:1');
+  });
+  it('an 8D preset turns the 8D engine on, without touching the player\'s own 8D choice; Reset turns it back off', () => {
+    const t = setup();
+    t.controls.getState().activateEngine();
+    t.engineCalls.length = 0;
+    t.soundLab.getState().applyPreset('8d');
+    expect(t.engineCalls).toContain('spatial:true');
+    expect(t.prefs.getState().spatial.enabled).toBe(false);
+    t.soundLab.getState().reset();
+    expect(t.engineCalls.at(-1)).toBe('lab:0:1');
+    expect(t.engineCalls).toContain('spatial:false');
+  });
+});
 
 describe('audio controls', () => {
   it('applies speed to the element and keeps it across track changes', () => {

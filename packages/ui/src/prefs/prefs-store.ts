@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { EQ_BANDS, EQ_PRESETS, clampDb } from '../audio/eq-presets.js';
+import { sanitizeCustomPresets, type CustomSoundLabPreset } from '../audio/soundlab.js';
 import { SPATIAL_DEFAULT, sanitizeSpatial, type SpatialConfig } from '../audio/spatial.js';
 
 /**
@@ -45,6 +46,8 @@ export interface Prefs {
   readonly eqGains: readonly number[];
   /** Presets the listener saved (at most EQ_CUSTOM_LIMIT). */
   readonly eqCustom: readonly EqCustomPreset[];
+  /** SoundLab presets the listener saved (the ACTIVE transformation is never restored at start: slowed audio must be chosen again). */
+  readonly soundLabCustom: readonly CustomSoundLabPreset[];
   /** 8D audio (live, headphones). */
   readonly spatial: SpatialConfig;
   readonly speed: number;
@@ -96,6 +99,7 @@ export interface PrefsActions {
   /** Saves the current sliders under a name (a new preset, or replaces one with the same name). `false` when the name is empty or the list is full. */
   saveEqPreset(name: string): boolean;
   deleteEqPreset(id: string): void;
+  setSoundLabCustom(list: readonly CustomSoundLabPreset[]): void;
   /** Changes some 8D settings; every value is clamped. */
   setSpatial(change: Partial<SpatialConfig>): void;
   setSpeed(speed: number): void;
@@ -135,6 +139,7 @@ export const DEFAULT_PREFS: Prefs = {
   volumeBoost: 1,
   eqGains: EQ_PRESETS[0]!.gains,
   eqCustom: [],
+  soundLabCustom: [],
   spatial: SPATIAL_DEFAULT,
   speed: 1,
   visualizer: 'bars',
@@ -219,6 +224,7 @@ function sanitize(raw: unknown): Prefs {
     volumeBoost: 1, // never restored: a loud boost must be chosen again each time the app starts
     eqGains: gains,
     eqCustom: sanitizeCustom(p.eqCustom),
+    soundLabCustom: sanitizeCustomPresets(p.soundLabCustom),
     spatial: sanitizeSpatial(p.spatial),
     speed: typeof p.speed === 'number' ? snapSpeed(p.speed) : DEFAULT_PREFS.speed,
     visualizer: oneOf(p.visualizer, ['bars', 'wave'], DEFAULT_PREFS.visualizer),
@@ -283,6 +289,7 @@ export function createPrefsStore(storage: StorageLike | undefined = defaultStora
       return true;
     },
     deleteEqPreset: (id) => set({ eqCustom: get().eqCustom.filter((item) => item.id !== id) }),
+    setSoundLabCustom: (list) => set({ soundLabCustom: sanitizeCustomPresets(list) }),
     setSpatial: (change) => set({ spatial: sanitizeSpatial({ ...get().spatial, ...change }) }),
     setSpeed: (speed) => set({ speed: snapSpeed(speed) }),
     setVisualizer: (visualizer) => set({ visualizer }),
@@ -324,6 +331,7 @@ export function createPrefsStore(storage: StorageLike | undefined = defaultStora
         volumeBoost: s.volumeBoost,
         eqGains: s.eqGains,
         eqCustom: s.eqCustom,
+        soundLabCustom: s.soundLabCustom,
         spatial: s.spatial,
         speed: s.speed,
         visualizer: s.visualizer,

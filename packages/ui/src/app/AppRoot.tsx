@@ -11,6 +11,7 @@ import { BrandIntro } from '../brand/BrandIntro.js';
 import { Hud } from './Hud.js';
 import { Dock } from './Dock.js';
 import { NowPlayingScreen } from './NowPlaying.js';
+import { SoundLabPanel } from './SoundLabPanel.js';
 import { QueueDrawer } from './QueueDrawer.js';
 import { Sidebar } from './Sidebar.js';
 import { Topbar } from './Topbar.js';
@@ -285,6 +286,7 @@ export function AppRoot() {
       <ContextMenuLayer />
       <ModalLayer />
       {studioOpen && <Suspense fallback={null}><LyricStudio /></Suspense>}
+      <SoundLabPanel />
       <ToastLayer />
       <IntroHost />
       <Hud />

@@ -222,6 +222,17 @@ export interface RemoveRootResponse {
   readonly removedTracks: number;
 }
 
+/** v0.31.0: song ids only - main finds the files itself (the renderer never supplies a path) and asks the user to confirm. */
+export interface TrashTracksRequest {
+  readonly trackIds: readonly string[];
+}
+export interface TrashTracksResponse {
+  /** `true` when the user declined the confirmation: nothing was touched. */
+  readonly cancelled: boolean;
+  readonly trashed: readonly string[];
+  readonly failed: readonly { readonly trackId: string; readonly reason: 'not-found' | 'outside-library' | 'trash-failed' }[];
+}
+
 export interface StartScanRequest {
   /** Omit to scan every library folder. */
   readonly rootId?: string;
@@ -267,7 +278,7 @@ export interface SearchTracksResponse {
  * Events (main -> renderer)
  * ------------------------------------------------------------------ */
 
-export type LibraryChangeReasonDto = 'scan' | 'watcher' | 'root-added' | 'root-removed' | 'tags-edited';
+export type LibraryChangeReasonDto = 'scan' | 'watcher' | 'root-added' | 'root-removed' | 'tags-edited' | 'tracks-removed';
 
 export interface LibraryChangedEvent {
   /** Something changed that makes a previously fetched track or root list stale. */

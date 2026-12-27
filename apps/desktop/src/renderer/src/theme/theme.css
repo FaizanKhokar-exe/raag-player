@@ -294,6 +294,9 @@ input[type='range'].nx-range:disabled { opacity: 0.4; cursor: default; }
 .nx-page > * { flex: none; }
 .nx-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--r-lg); cursor: pointer; background: transparent; transition: background 160ms var(--ease-out), transform 160ms var(--ease-out); position: relative; min-width: 0; }
 .nx-tile-wrap { position: relative; min-width: 0; }
+/* v0.31.0: off-screen cards/rows of a big library are not laid out or painted (grid columns fix the width, so skipping is safe) */
+.nx-grid > .nx-tile-wrap { content-visibility: auto; contain-intrinsic-size: auto 250px; }
+.nx-qrow { content-visibility: auto; contain-intrinsic-size: auto 56px; }
 .nx-tile-wrap:hover .nx-tile { background: var(--surface); }
 .nx-tile-overlay { position: absolute; left: 12px; right: 12px; top: 12px; aspect-ratio: 1; pointer-events: none; }
 .nx-tile-overlay .nx-tile-play { pointer-events: auto; }
@@ -1005,7 +1008,7 @@ input, textarea, [contenteditable='true'], [data-selectable] { user-select: text
 .nx-lyric:active { transform: scale(0.985); }
 
 /* Lists and grids rise in one after another (the first dozen only, so long lists never wait). */
-.nx-grid > *, .nx-quick > *, .nx-home-section > * { animation: nx-rise-in 420ms var(--ease-out) backwards; }
+.nx-grid > :nth-child(-n+24), .nx-quick > *, .nx-home-section > * { animation: nx-rise-in 420ms var(--ease-out) backwards; }
 .nx-grid > :nth-child(2), .nx-quick > :nth-child(2) { animation-delay: 30ms; }
 .nx-grid > :nth-child(3), .nx-quick > :nth-child(3) { animation-delay: 60ms; }
 .nx-grid > :nth-child(4), .nx-quick > :nth-child(4) { animation-delay: 90ms; }
@@ -1119,3 +1122,41 @@ input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnab
 .nx-np-chip[data-on='true'] { color: #fff; background: rgba(var(--accent-primary-rgb), 0.42); }
 :root[data-reduce-motion='true'] .nx-np-status, :root[data-reduce-motion='true'] .nx-np-status[data-shown='true'] { transition: none; transform: none; }
 @media (max-width: 760px) { .nx-np-chips { display: none; } }
+
+/* ---- SoundLab (v0.31.0): slide-out audio transformation panel ---- */
+.nx-soundlab { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 94vw); z-index: 90; display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 12px; background: var(--surface-solid, var(--bg-elevated, var(--bg))); border-left: 1px solid var(--border); box-shadow: -18px 0 48px rgba(0,0,0,.35); transform: translate3d(105%, 0, 0); visibility: hidden; transition: transform 260ms var(--ease-out), visibility 0s linear 260ms; color: var(--text); }
+.nx-soundlab[data-open='true'] { transform: none; visibility: visible; transition: transform 260ms var(--ease-out), visibility 0s; }
+:root[data-reduce-motion='true'] .nx-soundlab, :root[data-perf='low'] .nx-soundlab { transition: none; }
+.nx-soundlab-head { display: flex; align-items: center; gap: 10px; }
+.nx-soundlab-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+.nx-soundlab-state { margin-left: auto; font-size: 12px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--surface); color: var(--text-muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-soundlab-state[data-on='true'] { background: var(--accent-primary); color: #fff; }
+.nx-soundlab-song { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.nx-soundlab-art { width: 48px; height: 48px; border-radius: var(--r-sm); overflow: hidden; flex: none; }
+.nx-soundlab-song-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.nx-soundlab-bar { display: flex; gap: 8px; align-items: center; }
+.nx-soundlab-search { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.nx-soundlab-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 4px; }
+.nx-soundlab-scroll h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint, var(--text-muted)); font-weight: 600; }
+.nx-soundlab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nx-soundlab-card { min-height: 40px; padding: 6px 12px; text-align: left; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; transition: background 140ms, border-color 140ms, transform 140ms; }
+.nx-soundlab-card:hover { background: var(--surface-strong); }
+.nx-soundlab-card:active { transform: scale(.97); }
+.nx-soundlab-card[aria-pressed='true'] { background: var(--accent-primary); color: #fff; border-color: transparent; }
+.nx-soundlab-mine { display: flex; align-items: center; gap: 2px; grid-column: 1 / -1; }
+.nx-soundlab-mine .nx-soundlab-card { flex: 1; }
+.nx-soundlab-adv { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--text); font-weight: 600; padding: 4px 0; }
+.nx-soundlab-sliders { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.nx-soundlab-row { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-muted); }
+.nx-soundlab-row output { float: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.nx-soundlab-check { flex-direction: row; align-items: center; justify-content: space-between; }
+.nx-soundlab-save { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.nx-soundlab-note { font-size: 12px; margin: 0; }
+/* the round button on the right edge of Now Playing / fullscreen lyrics */
+.nx-soundlab-edge { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); z-index: 6; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 55%, transparent); color: var(--text); display: grid; place-items: center; opacity: .6; transition: opacity 160ms, background 160ms, right 260ms var(--ease-out); }
+.nx-soundlab-edge:hover, .nx-soundlab-edge:focus-visible, .nx-soundlab-edge[aria-pressed='true'] { opacity: 1; }
+.nx-soundlab-edge[data-active='true'] { background: var(--accent-primary); color: #fff; opacity: .95; }
+/* make room instead of covering: while the panel is open the Now Playing screen is narrower */
+:root[data-soundlab-open] .nx-np { right: min(380px, 94vw); }
+:root[data-soundlab-open] .nx-np .nx-soundlab-edge { right: 14px; }
+:root[data-reduce-motion='true'] .nx-soundlab-edge, :root[data-perf='low'] .nx-soundlab-edge { transition: none; }

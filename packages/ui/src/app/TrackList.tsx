@@ -196,6 +196,8 @@ export function TrackList({ tracks, context, sort, playlist, onPlayRow, label, s
         { kind: 'item', id: 'queue', label: 'Add to queue', icon: 'addQueue', run: () => ids.forEach((id) => actions.addToQueue(id, `${picked.length} songs`)) },
         { kind: 'item', id: 'fav', label: 'Add to Favorites', icon: 'heart', run: () => ids.filter((id) => !favoriteIds.has(id)).forEach((id) => void services.collections.getState().toggleFavorite(id)) },
         { kind: 'item', id: 'playlist', label: 'Add to playlist…', icon: 'playlist', run: () => actions.askAddToPlaylist(ids) },
+        { kind: 'sep' },
+        { kind: 'item', id: 'trash', label: 'Move to Recycle Bin…', icon: 'trash', danger: true, run: () => void actions.trashTracks(ids) },
         ...(playlist === undefined ? [] : ([{ kind: 'item', id: 'remove', label: 'Remove from this playlist', icon: 'trash', danger: true, run: () => void services.collections.getState().removeEntries(playlist.id, chosen.map((i) => playlist.entryIds[i]).filter((e): e is string => e !== undefined)) }] as const)),
       ]);
     },
@@ -250,6 +252,10 @@ export function TrackList({ tracks, context, sort, playlist, onPlayRow, label, s
     } else if ((event.key === 'a' || event.key === 'A') && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       setSelection(new Set(tracks.map((_, i) => i)));
+    } else if (event.key === 'Delete' && playlist === undefined && selection.size > 0) {
+      // v0.31.0: Delete on a selection = "Move to Recycle Bin" (main asks first). Not in a playlist view, where Delete would be ambiguous.
+      event.preventDefault();
+      void actions.trashTracks(tracks.flatMap((track, i) => (selection.has(i) ? [track.id] : [])));
     } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
       event.preventDefault();
       const element = listRef.current?.querySelector<HTMLElement>(`[data-row-index="${focused}"]`);

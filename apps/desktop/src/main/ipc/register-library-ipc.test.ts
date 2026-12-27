@@ -52,6 +52,7 @@ function fakeApplication(overrides: Partial<LibraryApplication> = {}): LibraryAp
       listRoots: note('listRoots', Promise.resolve([])),
       addRoot: note('addRoot', Promise.resolve({ id: ID, path: '/m', addedAtMs: 1, available: true, trackCount: 0, watched: false })),
       removeRoot: note('removeRoot', Promise.resolve({ removedTracks: 4 })),
+      trashTracks: note('trashTracks', Promise.resolve({ trashed: [] as string[], failed: [] })),
       startScan: note('startScan', { scanId: 'scan-1', rootCount: 1 }),
       cancelScan: note('cancelScan', true),
       getScanState: note('getScanState', { active: undefined, last: undefined }),
@@ -71,13 +72,22 @@ function fakeApplication(overrides: Partial<LibraryApplication> = {}): LibraryAp
   );
 }
 
-function setup(app: LibraryApplication, extra: { pickFolder?: () => Promise<string | undefined> } = {}) {
+function setup(
+  app: LibraryApplication,
+  extra: {
+    pickFolder?: () => Promise<string | undefined>;
+    trashItem?: (filePath: string) => Promise<void>;
+    confirmTrash?: (request: { count: number; names: readonly string[] }) => Promise<boolean>;
+  } = {},
+) {
   const registrar = fakeRegistrar();
   const logged: unknown[] = [];
   registerLibraryIpc({
     registrar,
     application: app,
     pickFolder: extra.pickFolder ?? (() => Promise.resolve('/chosen')),
+    trashItem: extra.trashItem ?? (() => Promise.resolve()),
+    confirmTrash: extra.confirmTrash ?? (() => Promise.resolve(true)),
     isTrustedSender: (event) => (event as { trusted?: boolean }).trusted === true,
     log: (_m, e) => logged.push(e),
   });
@@ -89,7 +99,7 @@ describe('registration', () => {
     const { registrar } = setup(fakeApplication());
     const expected = IPC_INVOKE_CHANNELS.filter((c) => c.startsWith('library:')).sort();
     expect([...registrar.handlers.keys()].sort()).toEqual(expected);
-    expect(expected).toHaveLength(14);
+    expect(expected).toHaveLength(15);
   });
 });
 
@@ -146,6 +156,37 @@ describe('dispatch: each handler calls exactly the right application service', (
       expect(await registrar.call(channel)).toEqual({ ok: true, value: { running: false, roots: [] } });
     }
     expect(app.calls).toEqual(['startWatching()', 'stopWatching()', 'getWatcherStatus()']);
+  });
+});
+
+describe('library:trashTracks (v0.31.0)', () => {
+  it('asks the user first; a "no" touches nothing', async () => {
+    const app = fakeApplication();
+    const confirmTrash = vi.fn(() => Promise.resolve(false));
+    const { registrar } = setup(app, { confirmTrash });
+    expect(await registrar.call('library:trashTracks', { trackIds: [ID] })).toEqual({ ok: true, value: { cancelled: true, trashed: [], failed: [] } });
+    expect(confirmTrash).toHaveBeenCalledWith({ count: 1, names: [] });
+    expect(app.calls.some((c) => c.startsWith('trashTracks'))).toBe(false);
+  });
+
+  it('a "yes" hands the de-duplicated ids and the OS trash port to the application', async () => {
+    const trashed = [ID];
+    const app = fakeApplication({ trashTracks: () => Promise.resolve({ trashed, failed: [{ trackId: 'x'.repeat(36), reason: 'trash-failed' as const }] }) });
+    const { registrar } = setup(app);
+    expect(await registrar.call('library:trashTracks', { trackIds: [ID, ID] })).toEqual({
+      ok: true,
+      value: { cancelled: false, trashed, failed: [{ trackId: 'x'.repeat(36), reason: 'trash-failed' }] },
+    });
+  });
+
+  it('rejects a path, an empty list, a huge list, junk ids, extra fields and an untrusted sender', async () => {
+    const app = fakeApplication();
+    const { registrar } = setup(app);
+    for (const bad of [undefined, {}, { trackIds: [] }, { trackIds: ['/etc/passwd'] }, { trackIds: [5] }, { trackIds: Array.from({ length: 1001 }, () => ID) }, { trackIds: [ID], force: true }]) {
+      expect(await registrar.call('library:trashTracks', bad)).toMatchObject({ ok: false });
+    }
+    expect(await registrar.call('library:trashTracks', { trackIds: [ID] }, { trusted: false })).toMatchObject({ ok: false });
+    expect(app.calls).toEqual([]);
   });
 });
 

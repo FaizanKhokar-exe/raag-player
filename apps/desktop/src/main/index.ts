@@ -1,5 +1,5 @@
 import { ensureDatabaseName, migrateLegacyProfile } from './legacy-profile.js';
-import { app, BrowserWindow, dialog, ipcMain, net, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, shell, type IpcMainInvokeEvent, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
 import os from 'node:os';
 import { createErrorLog, buildSupportReport, type ErrorLog } from './crash-log.js';
 import { registerSupportIpc } from './ipc/register-support-ipc.js';
@@ -152,6 +152,25 @@ async function pickLibraryFolder(): Promise<string | undefined> {
   const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
   const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
   return result.canceled ? undefined : result.filePaths[0];
+}
+
+/** v0.31.0: the native confirmation before song files go to the recycle bin. The default button is Cancel. */
+async function confirmTrashSongs(request: { readonly count: number; readonly names: readonly string[] }): Promise<boolean> {
+  const more = request.count - request.names.length;
+  const list = request.names.map((name) => `  \u2022 ${name}`).join('\n') + (more > 0 ? `\n  \u2022 \u2026and ${more} more` : '');
+  const options: MessageBoxOptions = {
+    type: 'warning',
+    title: 'Move to Recycle Bin',
+    message: request.count === 1 ? 'Move this song to the Recycle Bin?' : `Move ${request.count} songs to the Recycle Bin?`,
+    detail: `${list}\n\nThe files leave your music folder (you can restore them from the Recycle Bin) and disappear from RAAG, including from playlists and favorites.`,
+    buttons: ['Cancel', 'Move to Recycle Bin'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const result = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+  return result.response === 1;
 }
 
 /** The native "choose a lyrics file" dialog (Phase 10): the renderer asks main to attach lyrics to a track, and main asks the user. */
@@ -424,6 +443,8 @@ function startApplication(): void {
     registrar: { handle: (channel, listener) => ipcMain.handle(channel, (event, request: unknown) => listener(event, request)) },
     application: libraryApplication,
     pickFolder: pickLibraryFolder,
+    trashItem: (filePath) => shell.trashItem(filePath),
+    confirmTrash: confirmTrashSongs,
     isTrustedSender,
     log: logError,
   });

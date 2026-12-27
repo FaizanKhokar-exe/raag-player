@@ -36,6 +36,8 @@ export interface Actions {
   askDeletePlaylist(playlist: PlaylistDto): void;
   askClear(): void;
   confirmRemoveRoot(rootId: string, name: string): void;
+  /** v0.31.0: moves the songs' files to the recycle bin (main asks the user to confirm first). */
+  trashTracks(trackIds: readonly string[]): Promise<void>;
 }
 
 export function createActions(services: AppServices): Actions {
@@ -105,6 +107,7 @@ export function createActions(services: AppServices): Actions {
       items.push({ kind: 'sep' });
       if (track.album !== undefined) items.push({ kind: 'item', id: 'album', label: 'Go to album', icon: 'albums', run: () => actions.goToGroupByName('album', track.album as string, track.albumArtist ?? track.artist) });
       items.push({ kind: 'item', id: 'artist', label: 'Go to artist', icon: 'artists', run: () => actions.goToGroupByName('artist', track.albumArtist ?? track.artist) });
+      items.push({ kind: 'sep' }, { kind: 'item', id: 'trash', label: 'Move to Recycle Bin…', icon: 'trash', danger: true, run: () => void actions.trashTracks([track.id]) });
       return items;
     },
 
@@ -136,6 +139,21 @@ export function createActions(services: AppServices): Actions {
       actions.showMenuAt(event.clientX, event.clientY, actions.trackMenu(track, options));
     },
     showMenuAt: (x, y, items) => state.ui().openMenu({ x, y, items }),
+
+    async trashTracks(trackIds) {
+      if (trackIds.length === 0) return;
+      state.playback().releaseTracks(trackIds); // a song that is playing keeps its file open; let go of it first
+      const outcome = await library.getState().trashTracks(trackIds);
+      if (outcome.cancelled) return;
+      const { announce, loadFavorites, loadPlaylists } = state.collections();
+      if (outcome.trashed > 0) {
+        void loadFavorites();
+        void loadPlaylists();
+      }
+      if (outcome.failed === 0) announce(outcome.trashed === 1 ? 'Moved 1 song to the Recycle Bin' : `Moved ${outcome.trashed} songs to the Recycle Bin`);
+      else if (outcome.trashed === 0) announce(outcome.message ?? (outcome.failed === 1 ? 'Could not move that song to the Recycle Bin' : `Could not move ${outcome.failed} songs to the Recycle Bin`), 'error');
+      else announce(`Moved ${outcome.trashed} to the Recycle Bin; ${outcome.failed} could not be moved (in use or no permission)`, 'error');
+    },
 
     askCreatePlaylist: (trackIds = []) => state.ui().openModal({ kind: 'create-playlist', trackIds }),
     askAddToPlaylist: (trackIds) => state.ui().openModal({ kind: 'add-to-playlist', trackIds }),

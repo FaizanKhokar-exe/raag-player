@@ -217,3 +217,4 @@ export {
 } from './media/track-thumbnails.js';
 export { readImageHeader, detectImageType, type ImageHeader, type ImageType } from './media/image-header.js';
 export { createWallpaperStore, type WallpaperStore, type WallpaperPorts, type WallpaperChosen, type WallpaperCurrent } from './media/wallpaper-store.js';
+export * from './cloud/index.js';

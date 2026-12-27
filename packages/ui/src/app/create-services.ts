@@ -1,6 +1,7 @@
 import { createIntroStore } from '../brand/intro-store.js';
 import { createUpdateStore } from './update-store.js';
 import type { RaagBridge } from '@raag/shared';
+import { createSoundLabStore } from '../audio/soundlab-store.js';
 import { createAudioControls, type AudioElementLike } from '../audio/audio-controls.js';
 import { createAudioEngine } from '../audio/audio-engine.js';
 import { createCollectionsStore } from '../collections/collections-store.js';
@@ -34,7 +35,8 @@ export function createAppServices(bridge: RaagBridge, audio: AudioLike & AudioEl
   });
   const prefs = createPrefsStore();
   const engine = createAudioEngine({ element: audio });
-  const audioControls = createAudioControls({ audio, engine, prefs, playback });
+  const soundLab = createSoundLabStore(prefs);
+  const audioControls = createAudioControls({ audio, engine, prefs, playback, soundLab });
   const beats = createBeatService({
     // What is being HEARD now: the element's clock minus the time sound takes to reach the speakers, plus one frame (a frame is
     // shown a vsync after it is computed) and the listener's own correction for Bluetooth and the like.
@@ -80,6 +82,7 @@ export function createAppServices(bridge: RaagBridge, audio: AudioLike & AudioEl
     collections,
     wallpaper: createWallpaperStore(bridge),
     audioControls,
+    soundLab,
     engine,
     visuals,
     beats,
