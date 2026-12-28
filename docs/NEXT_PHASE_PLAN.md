@@ -33,7 +33,12 @@
 - Honest expectation: a small free desktop app usually earns little; the value is the portfolio / brand / reach.
 
 
-## After v0.31.0
+## After v0.32.0
+1. Run the real two-computer Drive test (docs/CLOUD_BACKUP_PLAN.md section 6) and fix what real Google shows; then decide Testing vs In production (7-day token expiry in Testing).
+2. Website: real screenshots, download link, bundled fonts, review privacy/terms (privacy must mention the optional Drive backup).
+3. Windows listening pass for SoundLab; code signing.
+
+## After v0.31.0 (done in 0.32.0 unless noted)
 1. Cloud backup: owner creates the Google Cloud OAuth client (docs/CLOUD_BACKUP_PLAN.md §3), then build loopback sign-in + safeStorage tokens, Drive resumable client, Settings > Cloud Backup, restore preview UI.
 2. Persistent thumbnail cache on disk (faster start with many songs).
 3. SoundLab: Windows listening pass; tune presets by ear.

@@ -66,7 +66,17 @@ export interface TrackThumbnails {
   invalidate(): void;
 }
 
+/**
+ * v0.31.1: an optional DISK cache of finished thumbnails, keyed by content (`<sha1 of the picture>-<size>`), so a restart does not
+ * decode and resize every cover again. Content keys cannot go stale (a changed picture is a different key). Failures are never fatal.
+ */
+export interface ThumbnailDisk {
+  read(key: string): Promise<Uint8Array | undefined>;
+  write(key: string, jpeg: Uint8Array): Promise<void>;
+}
+
 export interface TrackThumbnailsDependencies {
+  readonly disk?: ThumbnailDisk;
   readonly sidecars: Pick<TrackSidecars, 'getArtwork'>;
   readonly resizer: ImageResizer;
   readonly maxEntries?: number;
@@ -170,8 +180,20 @@ export function createTrackThumbnails(dependencies: TrackThumbnailsDependencies)
       if (build === undefined) {
         build = (async () => {
           try {
-            const jpeg = await resizer.thumbnail(artwork.bytes, THUMBNAIL_SPECS[size]);
-            if (jpeg === undefined || jpeg.byteLength === 0) return undefined;
+            let jpeg: Uint8Array | undefined;
+            try {
+              jpeg = await dependencies.disk?.read(`${hash}-${size}`);
+            } catch (error) {
+              reportError(error); // a bad cache file: just build it again
+            }
+            if (jpeg === undefined || jpeg.byteLength === 0) {
+              jpeg = await resizer.thumbnail(artwork.bytes, THUMBNAIL_SPECS[size]);
+              if (jpeg === undefined || jpeg.byteLength === 0) return undefined;
+              const fresh = jpeg;
+              void Promise.resolve()
+                .then(() => dependencies.disk?.write(`${hash}-${size}`, fresh))
+                .catch(reportError); // writing the cache must never delay or break the picture
+            }
             const dataUrl = `data:image/jpeg;base64,${Buffer.from(jpeg).toString('base64')}`;
             remember(key, dataUrl);
             return dataUrl;

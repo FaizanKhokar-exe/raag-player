@@ -1,7 +1,7 @@
 name: Windows installer
 
 # Builds ONE Windows installer (a single NSIS .exe) on a real Windows runner and attaches it as a downloadable
-# artifact. Run it from the Actions tab ("Run workflow"), or push a tag like v0.31.0 to also attach the installer to a
+# artifact. Run it from the Actions tab ("Run workflow"), or push a tag like v0.32.0 to also attach the installer to a
 # GitHub Release. The installer is UNSIGNED unless you add a code-signing certificate yourself (see RELEASING.md):
 # Windows SmartScreen will show "Windows protected your PC" - choose "More info" > "Run anyway".
 
@@ -36,6 +36,9 @@ jobs:
       # Typecheck, lint and tests run on Linux in ci.yml (that is where they were validated); this workflow only builds.
 
       - name: Build the installer
+        # The Google Desktop client secret (repository secret; never committed). Empty = Drive backup is left out of the build.
+        env:
+          RAAG_GOOGLE_CLIENT_SECRET: ${{ secrets.RAAG_GOOGLE_CLIENT_SECRET }}
         run: pnpm --filter @raag/desktop run dist:win
 
       - name: Show what was built

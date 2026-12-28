@@ -144,4 +144,26 @@ describe('saved equaliser presets and 8D settings', () => {
     expect(third.getState().spatial.width).toBe(1);
     expect(third.getState().spatial.secondsPerTurn).toBe(12);
   });
+  it('portable export leaves out the boost and the lyrics-search consent; import is sanitised and never turns them on', () => {
+    const a = createPrefsStore(memory());
+    a.getState().setSpeed(1.5);
+    a.getState().saveEqPreset('Night');
+    a.getState().setVolumeBoost(1.8);
+    a.getState().setLyricsSearchConsent(true);
+    const json = a.getState().exportPortable();
+    expect(JSON.parse(json)).not.toHaveProperty('volumeBoost');
+    expect(JSON.parse(json)).not.toHaveProperty('lyricsSearchConsent');
+    const b = createPrefsStore(memory());
+    expect(b.getState().importPortable(json)).toBe(true);
+    expect(b.getState().speed).toBe(1.5);
+    expect(b.getState().eqCustom[0]?.name).toBe('Night');
+    expect(b.getState().volumeBoost).toBe(1);
+    expect(b.getState().lyricsSearchConsent).toBe(false);
+    expect(b.getState().importPortable('not json')).toBe(false);
+    expect(b.getState().importPortable('[1]')).toBe(false);
+    expect(b.getState().importPortable(JSON.stringify({ speed: 99, eqGains: 'x', volumeBoost: 2, lyricsSearchConsent: true }))).toBe(true);
+    expect(b.getState().speed).toBe(2);
+    expect(b.getState().volumeBoost).toBe(1);
+    expect(b.getState().lyricsSearchConsent).toBe(false);
+  });
 });

@@ -89,7 +89,7 @@ const isTyping = (target: EventTarget | null): boolean => {
 
 /** Global effects: engine + visuals follow playback, preferences, shortcuts. Renders nothing. */
 function AppEffects() {
-  const { engine, visuals, audioControls, collections, wallpaper, playback, ui, prefs, nowPlaying, studio, updates } = useServices();
+  const { engine, visuals, audioControls, collections, wallpaper, playback, ui, prefs, nowPlaying, studio, updates, soundLab, bridge } = useServices();
   const playing = usePlaybackStore((s) => s.engine.playing);
   const performance = usePrefs((s) => s.performance);
 
@@ -99,6 +99,23 @@ function AppEffects() {
   }, [collections, wallpaper]);
   useEffect(() => { visuals.setPlaying(playing); if (playing) audioControls.getState().activateEngine(); }, [playing, visuals, audioControls, engine]);
   useEffect(() => { visuals.setMode(performance); }, [performance, visuals]);
+  // v0.32.0: the preferences live in this window's storage, so the main process is told the latest portable copy (kept for the next Drive backup).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let last = '';
+    const push = (): void => {
+      const json = prefs.getState().exportPortable();
+      if (json === last) return;
+      last = json;
+      void bridge.invoke('cloud:pushSettings', { json }).catch(() => undefined);
+    };
+    timer = setTimeout(push, 4000);
+    const off = prefs.subscribe(() => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(push, 4000);
+    });
+    return () => { off(); if (timer !== undefined) clearTimeout(timer); };
+  }, [prefs, bridge]);
   // One quiet look for a newer version a few seconds after launch (only when the person left it switched on).
   useEffect(() => {
     if (!prefs.getState().autoUpdateCheck) return undefined;
@@ -149,6 +166,7 @@ function AppEffects() {
         case 'fullscreen': event.preventDefault(); toggleFullscreen(); return;
         case 'favorite': { const id = state.session?.current?.track.id; if (id !== undefined) void collections.getState().toggleFavorite(id); return; }
         case 'spatial': { const on = !prefs.getState().spatial.enabled; prefs.getState().setSpatial({ enabled: on }); playback.setState({ notice: on ? '8D audio on' : '8D audio off' }); return; }
+        case 'soundlab': { const lab = soundLab.getState(); lab.setOpen(!lab.open); return; }
         case 'equalizer': { const on = !prefs.getState().eqEnabled; prefs.getState().setEqEnabled(on); playback.setState({ notice: on ? 'Equalizer on' : 'Equalizer off' }); return; }
         case 'settings': event.preventDefault(); s.navigate({ name: 'settings' }); return;
         case 'speedUp':
@@ -188,7 +206,7 @@ function AppEffects() {
       window.removeEventListener('keyup', onKeyUp);
       document.removeEventListener('click', onClick);
     };
-  }, [ui, playback, prefs, collections, studio]);
+  }, [ui, playback, prefs, collections, studio, soundLab]);
 
   // The .lrc may be edited in another program: when the window comes back to the front, the lyrics are re-read (silently, only if they changed).
   useEffect(() => {

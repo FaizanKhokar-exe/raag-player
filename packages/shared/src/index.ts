@@ -29,6 +29,7 @@ export * from './track-detail-ipc.js';
 export * from './lyrics-studio-ipc.js';
 export * from './track-edit-ipc.js';
 export * from './support-ipc.js';
+export * from './cloud-ipc.js';
 export * from './update-ipc.js';
 export * from './playback-ipc.js';
 export * from './collections-ipc.js';
@@ -59,6 +60,7 @@ import type {
   WallpaperDto,
 } from './collections-ipc.js';
 import type { SupportIpcContract } from './support-ipc.js';
+import type { CloudIpcContract } from './cloud-ipc.js';
 import type { UpdateStatusDto } from './update-ipc.js';
 import type { EditTrackInfoRequest, EditTrackInfoResultDto, ResetTrackInfoResultDto } from './track-edit-ipc.js';
 import type { LyricsSearchRequest, LyricsSearchResultDto, SaveLyricsRequest, SaveLyricsResultDto } from './lyrics-studio-ipc.js';
@@ -232,7 +234,7 @@ export interface CollectionsIpcContract {
   'wallpaper:clear': { request: void; response: IpcResult<ClearWallpaperResponse> };
 }
 
-export interface IpcContract extends LibraryIpcContract, PlaybackIpcContract, CollectionsIpcContract, SupportIpcContract {
+export interface IpcContract extends LibraryIpcContract, PlaybackIpcContract, CollectionsIpcContract, SupportIpcContract, CloudIpcContract {
   'app:ping': { request: PingRequest; response: PingResponse };
   'diagnostics:checkDatabase': { request: void; response: DatabaseDiagnosticsResponse };
   /**
@@ -324,6 +326,17 @@ export const IPC_INVOKE_CHANNELS = [
   'backup:import',
   'support:report',
   'support:openLogFolder',
+  'cloud:status',
+  'cloud:connect',
+  'cloud:cancelConnect',
+  'cloud:disconnect',
+  'cloud:setAuto',
+  'cloud:setPaused',
+  'cloud:backupNow',
+  'cloud:cancel',
+  'cloud:pushSettings',
+  'cloud:restorePreview',
+  'cloud:restoreApply',
 ] as const satisfies readonly IpcChannel[];
 
 // Compile-time guarantee that the list above is complete.

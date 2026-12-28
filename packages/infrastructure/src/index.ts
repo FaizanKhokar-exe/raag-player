@@ -209,6 +209,7 @@ export {
   planThumbnail,
   THUMBNAIL_SPECS,
   type ImageResizer,
+  type ThumbnailDisk,
   type ThumbnailResult,
   type ThumbnailSize,
   type ThumbnailSpec,

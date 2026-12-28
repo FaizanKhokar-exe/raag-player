@@ -1,9 +1,14 @@
 import { ensureDatabaseName, migrateLegacyProfile } from './legacy-profile.js';
-import { app, BrowserWindow, dialog, ipcMain, net, shell, type IpcMainInvokeEvent, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell, type IpcMainInvokeEvent, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
 import os from 'node:os';
+import nodeCrypto from 'node:crypto';
 import { createErrorLog, buildSupportReport, type ErrorLog } from './crash-log.js';
 import { registerSupportIpc } from './ipc/register-support-ipc.js';
 import { createAutoBackup } from './auto-backup.js';
+import { registerCloudIpc } from './ipc/register-cloud-ipc.js';
+import { createCloudService } from './cloud/cloud-service.js';
+import { createGoogleAuth, GOOGLE_CLIENT_ID } from './cloud/google-auth.js';
+import { createDownloadTarget, createFileHasher, createTokenFile, listLocalFiles, openSource, pathExists, secureStoreOf } from './cloud/cloud-adapters.js';
 import { applyPendingRestore, stageRestore, PENDING_RESTORE_FILE } from '@raag/infrastructure';
 import path from 'node:path';
 import fsPromises from 'node:fs/promises';
@@ -25,6 +30,8 @@ import {
   readEmbeddedPicture,
   readFileBounded,
   createPlaybackApplication,
+  createDriveClient,
+  LibraryApplicationError,
   createCollectionsApplication,
   createHistoryRecorder,
   createTrackThumbnails,
@@ -47,10 +54,15 @@ import { bridgeApplicationEvents, registerLibraryIpc, type PublishEvent } from '
 import { bridgePlaybackEvents, registerPlaybackIpc } from './ipc/register-playback-ipc.js';
 import { registerCollectionsIpc } from './ipc/register-collections-ipc.js';
 import { trimCoverBars, createNativeImageResizer, createWallpaperPorts, wallpaperDirectory } from './media/electron-images.js';
+import { createThumbnailDisk } from './media/thumbnail-disk.js';
 import type { AppShell } from './shell/app-shell.js';
 import { createElectronShell } from './shell/electron-shell.js';
 import { createPinnedFetchText, writeLrcAtomic } from './lyrics/lyrics-ports.js';
 import { audioPathFromArgs, createFileOpener } from './shell/open-file.js';
+
+// Set at build time from the RAAG_GOOGLE_CLIENT_SECRET environment variable (see electron.vite.config.ts); never in the source.
+declare const __RAAG_GOOGLE_CLIENT_SECRET__: string | undefined;
+const googleClientSecret = typeof __RAAG_GOOGLE_CLIENT_SECRET__ === 'string' ? __RAAG_GOOGLE_CLIENT_SECRET__ : '';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -423,7 +435,10 @@ function startApplication(): void {
     customCovers: libraryServices.customCoverRepository,
     writeFile: writeLrcAtomic,
   });
+  const thumbnailDisk = createThumbnailDisk(path.join(app.getPath('userData'), 'thumbnails'));
+  void thumbnailDisk.prune().catch((error: unknown) => logError('[raag] thumbnail cache trim failed:', error));
   const trackThumbnails = createTrackThumbnails({
+    disk: thumbnailDisk,
     sidecars: trackSidecars,
     resizer: createNativeImageResizer(),
     onError: (error) => logError('[raag] thumbnail failure:', error),
@@ -546,6 +561,91 @@ function startApplication(): void {
     fileName: (file) => path.basename(file),
     log: logError,
   });
+  // v0.32.0: Google Drive backup. Tokens live only here (safeStorage); the window gets summaries through `cloud:*`.
+  {
+    const userData = app.getPath('userData');
+    const cloudAuth = createGoogleAuth({
+      clientId: GOOGLE_CLIENT_ID,
+      clientSecret: googleClientSecret,
+      fetch: (input, init) => fetch(input, init),
+      openExternal: (url) => shell.openExternal(url),
+      secure: secureStoreOf(safeStorage),
+      file: createTokenFile(path.join(userData, 'cloud-token.bin')),
+      random: (n) => new Uint8Array(nodeCrypto.randomBytes(n)),
+      sha256: (data) => new Uint8Array(nodeCrypto.createHash('sha256').update(data).digest()),
+      now: () => Date.now(),
+      log: (message, error) => logError(message, error),
+    });
+    const drive = createDriveClient({ fetch: (input, init) => fetch(input, init), getToken: (force) => cloudAuth.getAccessToken(force) });
+    const hasher = createFileHasher(path.join(userData, 'cloud-hash-cache.json'), logError);
+    const lib = libraryApplication;
+    const collections = collectionsApplication;
+    const settingsFile = path.join(userData, 'cloud-settings.json');
+    const cloud = createCloudService({
+      auth: cloudAuth,
+      available: googleClientSecret !== '',
+      secureStorage: () => safeStorage.isEncryptionAvailable(),
+      drive,
+      enginePorts: () => ({
+        drive,
+        deviceName: os.hostname().slice(0, 60),
+        now: () => Date.now(),
+        listLocalFiles: () => listLocalFiles(lib.listTracks()),
+        hashFile: (file) => hasher.hashFile(file),
+        openSource,
+        fileName: (file) => path.basename(file),
+        collectCollections: () => {
+          const tracks = new Map(lib.listTracks().map((t) => [t.id as string, t]));
+          const identity = (id: string) => {
+            const t = tracks.get(id);
+            return t === undefined ? undefined : { title: t.title, artist: t.artist, album: t.album ?? '', durationSec: t.durationSeconds === undefined ? undefined : Math.round(t.durationSeconds) };
+          };
+          const songs = (ids: readonly string[]) => ids.flatMap((id) => identity(id) ?? []);
+          return {
+            version: 1 as const,
+            playlists: collections.listPlaylists().map((p) => ({ name: p.name, songs: songs(collections.getPlaylist(p.id).entries.map((e) => e.track.id as string)) })),
+            favorites: songs(collections.listFavoriteIds()),
+          };
+        },
+        collectSettings: () => cloud.savedSettings(),
+        pathExists,
+        createDownloadTarget,
+      }),
+      library: {
+        tracks: () => lib.listTracks().map((t) => ({ id: t.id as string, title: t.title, artist: t.artist, album: t.album, durationSec: t.durationSeconds === undefined ? undefined : Math.round(t.durationSeconds) })),
+        playlists: () => collections.listPlaylists().map((p) => ({ id: p.id, name: p.name, trackIds: collections.getPlaylist(p.id).entries.map((e) => e.track.id as string) })),
+        favoriteIds: () => collections.listFavoriteIds(),
+        createPlaylist: (name, trackIds) => { collections.createPlaylist(name, trackIds); },
+        addToPlaylist: (id, trackIds) => { collections.addToPlaylist(id, trackIds); },
+        setFavorite: (id) => { collections.setFavorite(id, true); },
+        includeFolder: async (folder) => {
+          const finished = (): Promise<void> => new Promise<void>((resolve) => { const off = lib.subscribe((event) => { if (event.type === 'scan-finished') { off(); resolve(); } }); });
+          if (lib.getScanState().active !== undefined) await finished();
+          try { await lib.addRoot(folder); } catch (error) { if (!(error instanceof LibraryApplicationError)) throw error; /* already in the library, or inside a folder that is */ }
+          const done = finished();
+          try { lib.startScan(); } catch { return; }
+          await done;
+        },
+      },
+      pickFolder: pickBackupFolder,
+      store: {
+        read: () => { try { return fsSync.readFileSync(settingsFile, 'utf8'); } catch { return undefined; } },
+        write: (text) => fsSync.writeFileSync(settingsFile, text, 'utf8'),
+      },
+      now: () => Date.now(),
+      log: (message, error) => logError(message, error),
+      busy: () => lib.getScanState().active !== undefined,
+    });
+    registerCloudIpc({
+      registrar: { handle: (channel, listener) => ipcMain.handle(channel, (event, request: unknown) => listener(event, request)) },
+      isTrustedSender,
+      cloud,
+      log: logError,
+    });
+    // The automatic backup (when switched on) is checked a couple of minutes after start-up and then hourly; it is spaced 6 h apart.
+    setTimeout(() => { void cloud.runIfDue(); }, 120_000).unref();
+    setInterval(() => { void cloud.runIfDue(); }, 60 * 60_000).unref();
+  }
   // "Recently played" is recorded here in main, from the playback traffic the renderer already sends - no channel of its own.
   stopHistoryRecorder = createHistoryRecorder({
     playback: playbackApplication,

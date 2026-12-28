@@ -887,6 +887,10 @@ test('equalizer draws a live curve, keeps your own presets; 8D audio switches an
   await window.keyboard.press('Escape');
   await window.getByTestId('nav-settings').click();
   await window.getByTestId('settings-tab-playback').click();
+  // 8D left Settings (v0.32.0): the only 8D switch left on the page is the one inside the (closed) SoundLab panel
+  expect(await window.evaluate(() => [...document.querySelectorAll('[data-testid="spatial-switch"]')].filter((el) => el.closest('[data-testid="soundlab-panel"]') === null).length)).toBe(0);
+  await window.keyboard.press('x'); // the SoundLab shortcut
+  await expect(window.getByTestId('soundlab-panel')).toHaveAttribute('data-open', 'true');
   await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'true');
   await app.close();
 });
@@ -1076,6 +1080,21 @@ test('backup folder: a chosen folder receives a verified backup (no half-written
   await expect(second.window.getByTestId('backup-folder-path')).toHaveText(folder);
   await expect(second.window.getByRole('switch', { name: 'Back up automatically' })).toHaveAttribute('aria-checked', 'true');
   await second.app.close();
+});
+
+test('Google Drive backup: the card is in Settings; a build without the Google client secret says so instead of failing, and the status call answers', async () => {
+  const { app, window } = await openApp();
+  await window.getByTestId('nav-settings').click();
+  await window.getByTestId('settings-tab-backup').click();
+  await expect(window.getByTestId('cloud-card')).toBeVisible();
+  await expect(window.getByTestId('cloud-unavailable')).toBeVisible();
+  await expect(window.getByTestId('cloud-connect')).toHaveCount(0);
+  const status = await window.evaluate(() => (window as unknown as { raag: { invoke(c: string, r: unknown): Promise<{ ok: boolean; value: Record<string, unknown> }> } }).raag.invoke('cloud:status', undefined));
+  expect(status.ok).toBe(true);
+  expect(status.value).toMatchObject({ available: false, connected: false, auto: false });
+  const refused = await window.evaluate(() => (window as unknown as { raag: { invoke(c: string, r: unknown): Promise<{ ok: boolean }> } }).raag.invoke('cloud:setAuto', { value: 'yes' }));
+  expect(refused.ok).toBe(false);
+  await app.close();
 });
 
 test('backup: a library backup is written where the listener chose; a file that is not a backup is refused; the problem report has no music names', async () => {

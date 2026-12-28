@@ -1,12 +1,11 @@
 import { ABOUT_TEXT, BRAND_NAME, PRODUCT_NAME, TAGLINE } from '../../brand/brand.js';
 import { RaagEmblem } from '../../brand/RaagEmblem.js';
 import { CUSTOMIZABLE, SHORTCUT_HELP, conflictFor, isAssignableKey, keyLabel, type CustomizableId } from '../shortcuts.js';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
-import type { BackupFolderStatusDto } from '@raag/shared';
+import type { BackupFolderStatusDto, CloudRestorePreviewDto, CloudStatusDto } from '@raag/shared';
 import { EqualizerPanel } from '../EqualizerPanel.js';
-import { SpatialPanel } from '../SpatialPanel.js';
 import { baseName, formatBytes, plural } from '../../library/format.js';
 import { useLibraryStore } from '../../library/LibraryStoreProvider.js';
 import { BEAT_OFFSET_RANGE, SPEEDS, WALLPAPER_BLUR_RANGE, WALLPAPER_DIM_RANGE, type PerformanceMode, type VisualizerStyle, type LyricsAnimation, type SungLines, type LyricsAlign, type LyricsCase, type LyricsFont, type ParticleLevel } from '../../prefs/prefs-store.js';
@@ -122,6 +121,164 @@ function FolderBackupCard() {
   );
 }
 
+
+function sizeText(bytes: number | undefined): string {
+  if (bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return '';
+  if (bytes < 1024 * 1024 * 1024) return formatBytes(bytes) || '0 MB';
+  return `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0)} GB`;
+}
+
+/**
+ * v0.32.0: Google Drive backup. The sign-in happens in the browser and the token stays in the main process; this card only shows
+ * a summary and sends button presses. Files go to the listener's OWN Drive (a "RaagPlayer-Backup" folder only this app can see).
+ */
+function CloudBackupCard() {
+  const { bridge, prefs } = useServices();
+  const [status, setStatus] = useState<CloudStatusDto | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | undefined>(undefined);
+  const [preview, setPreview] = useState<CloudRestorePreviewDto | undefined>(undefined);
+  const [conflicts, setConflicts] = useState<'skip' | 'keep-both'>('skip');
+  const [withSettings, setWithSettings] = useState(true);
+  const take = (result: { ok: true; value: CloudStatusDto } | { ok: false; error: { message: string } }): void => {
+    if (result.ok) setStatus(result.value);
+    else setNote(result.error.message);
+  };
+  const refresh = useCallback(async (): Promise<void> => {
+    const result = await bridge.invoke('cloud:status', undefined);
+    if (result.ok) setStatus(result.value);
+  }, [bridge]);
+  useEffect(() => {
+    let cancelled = false;
+    void bridge.invoke('cloud:status', undefined).then((result) => {
+      if (!cancelled && result.ok) setStatus(result.value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bridge]);
+  const active = busy || status?.running !== undefined;
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => { void refresh(); }, 1000);
+    return () => clearInterval(timer);
+  }, [active, refresh]);
+  const call = async (work: () => Promise<void>): Promise<void> => {
+    setBusy(true);
+    setNote(undefined);
+    try {
+      await work();
+    } catch {
+      setNote('Something went wrong. Nothing was changed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const connect = (): Promise<void> => call(async () => take(await bridge.invoke('cloud:connect', undefined)));
+  const disconnect = (): Promise<void> => call(async () => { setPreview(undefined); take(await bridge.invoke('cloud:disconnect', undefined)); });
+  const setAuto = (value: boolean): Promise<void> => call(async () => take(await bridge.invoke('cloud:setAuto', { value })));
+  const setPaused = (value: boolean): Promise<void> => call(async () => take(await bridge.invoke('cloud:setPaused', { value })));
+  const backupNow = (): Promise<void> => call(async () => {
+    await bridge.invoke('cloud:pushSettings', { json: prefs.getState().exportPortable() });
+    take(await bridge.invoke('cloud:backupNow', undefined));
+  });
+  const cancel = (): Promise<void> => call(async () => take(await bridge.invoke('cloud:cancel', undefined)));
+  const startRestore = (): Promise<void> => call(async () => {
+    const result = await bridge.invoke('cloud:restorePreview', undefined);
+    if (!result.ok) return setNote(result.error.message);
+    if (result.value.outcome === 'failed') return setNote(result.value.message);
+    setPreview(result.value.preview);
+  });
+  const applyRestore = (): Promise<void> => call(async () => {
+    const result = await bridge.invoke('cloud:restoreApply', { conflicts, settings: withSettings });
+    if (!result.ok) return setNote(result.error.message);
+    const value = result.value;
+    if (value.outcome === 'failed') return setNote(value.message);
+    setPreview(undefined);
+    if (value.outcome === 'cancelled') return setNote('Nothing was restored.');
+    if (value.settingsJson !== undefined && !prefs.getState().importPortable(value.settingsJson)) setNote(`${value.summary} The saved settings could not be read.`);
+    else setNote(value.settingsJson === undefined ? value.summary : `${value.summary} Settings restored.`);
+    await refresh();
+  });
+  const progress = status?.progress;
+  const percent = progress === undefined || progress.bytesTotal <= 0 ? undefined : Math.min(100, Math.round((progress.bytesDone / progress.bytesTotal) * 100));
+  const last = status?.lastBackupAt === undefined ? 'No Drive backup made yet.' : `Last backup: ${new Date(status.lastBackupAt).toLocaleString()}. ${status.lastSummary ?? ''}`.trim();
+  const runningWord = status?.running === 'restore' ? 'Restoring' : 'Backing up';
+  return (
+    <section className="nx-card" aria-labelledby="set-cloud" data-testid="cloud-card">
+      <h2 className="nx-h2" id="set-cloud">Google Drive backup</h2>
+      <p className="nx-muted" style={{ margin: 0 }}>Keeps a copy of your songs, lyrics, playlists, favorites and settings in your own Google Drive, in a folder only RAAG Player can see. It goes nowhere else, and nothing is uploaded until you connect. Your music files are never changed or deleted, here or on restore.</p>
+      {status === undefined ? <p className="nx-muted" style={{ margin: 0 }}>Loading…</p> : !status.available ? (
+        <p className="nx-banner" role="status" data-testid="cloud-unavailable" style={{ margin: 0 }}><span>Google Drive backup is not included in this build of RAAG Player.</span></p>
+      ) : !status.secureStorage && !status.connected ? (
+        <p className="nx-banner" role="status" data-testid="cloud-insecure" style={{ margin: 0 }}><span>This computer cannot store a sign-in safely, so Google Drive backup is switched off.</span></p>
+      ) : !status.connected ? (
+        <>
+          <p className="nx-muted" style={{ margin: 0 }}>Press Connect. Your browser opens Google&apos;s own sign-in page; RAAG Player never sees your password.</p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="nx-btn nx-btn--primary" disabled={active} data-testid="cloud-connect" onClick={() => void connect()}>{status.running === 'connect' ? 'Waiting for the browser…' : 'Connect Google Drive'}</button>
+            {status.running === 'connect' && <button type="button" className="nx-btn" data-testid="cloud-cancel-connect" onClick={() => void bridge.invoke('cloud:cancelConnect', undefined).then(take)}>Cancel</button>}
+          </div>
+        </>
+      ) : (
+        <>
+          <p style={{ margin: 0 }} data-testid="cloud-account">Connected{status.account === undefined ? '' : ` as ${status.account}`}.{status.storage === undefined ? '' : ` Drive used: ${sizeText(status.storage.usedBytes)}${status.storage.limitBytes === undefined ? '' : ` of ${sizeText(status.storage.limitBytes)}`}.`}</p>
+          <p className="nx-muted" style={{ margin: 0 }}>The first backup uploads your whole library and can take a long time and a lot of space. After that only new or changed files are sent. You can stop it at any time and it continues later.</p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {status.running === 'backup'
+              ? <button type="button" className="nx-btn" data-testid="cloud-cancel" onClick={() => void cancel()}>Stop backup</button>
+              : <button type="button" className="nx-btn nx-btn--primary" disabled={active} data-testid="cloud-backup-now" onClick={() => void backupNow()}><Icon name="upload" size={16} /> Back up now</button>}
+            <button type="button" className="nx-btn" disabled={active} data-testid="cloud-restore" onClick={() => void startRestore()}>Restore from Drive…</button>
+            <button type="button" className="nx-btn" disabled={status.running === 'connect'} data-testid="cloud-disconnect" onClick={() => void disconnect()}>Disconnect</button>
+          </div>
+          <Setting title="Back up automatically" hint="About every 6 hours while RAAG Player is open.">
+            <Switch label="Back up to Google Drive automatically" checked={status.auto} disabled={busy} onChange={(value) => void setAuto(value)} />
+          </Setting>
+          <Setting title="Pause automatic backup" hint="Keeps the setting but uploads nothing until you resume.">
+            <Switch label="Pause automatic backup" checked={status.paused} disabled={busy} onChange={(value) => void setPaused(value)} />
+          </Setting>
+          {status.running !== undefined && status.running !== 'connect' && (
+            <div data-testid="cloud-progress" role="status">
+              <p style={{ margin: 0 }}>{runningWord}{progress === undefined ? '…' : `: ${progress.filesDone} of ${progress.filesTotal} files${percent === undefined ? '' : ` (${percent}%)`}`}{progress?.current === undefined ? '' : ` — ${progress.current}`}</p>
+              {percent !== undefined && <progress max={100} value={percent} style={{ width: '100%' }} aria-label="Backup progress" />}
+            </div>
+          )}
+          <p className="nx-muted" style={{ margin: 0 }} data-testid="cloud-last">{last}</p>
+          {preview !== undefined && (
+            <div className="nx-card" data-testid="cloud-restore-preview" style={{ margin: 0 }}>
+              <h3 className="nx-h3">What a restore would do</h3>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                <li>{plural(preview.download, 'song')} to download{preview.downloadBytes > 0 ? ` (${sizeText(preview.downloadBytes)})` : ''}{preview.lyrics > 0 ? `, ${plural(preview.lyrics, 'lyrics file')}` : ''}</li>
+                <li>{preview.alreadyPresent} already on this computer, so skipped</li>
+                {preview.conflicts > 0 && <li>{plural(preview.conflicts, 'song')} exist here with different content</li>}
+                <li>{plural(preview.playlists, 'playlist')} and {plural(preview.favorites, 'favorite')} to add (nothing is removed)</li>
+              </ul>
+              {preview.conflicts > 0 && (
+                <Setting title="Songs that differ" hint="Your local file is never replaced.">
+                  <select className="nx-input" value={conflicts} onChange={(e) => setConflicts(e.target.value === 'keep-both' ? 'keep-both' : 'skip')} aria-label="Songs that differ" data-testid="cloud-conflicts">
+                    <option value="skip">Keep mine, skip the backup copy</option>
+                    <option value="keep-both">Keep both (backup copy gets a new name)</option>
+                  </select>
+                </Setting>
+              )}
+              {preview.hasSettings && (
+                <Setting title="Restore settings too" hint="Equalizer, SoundLab presets, theme-related and lyrics options.">
+                  <Switch label="Restore settings too" checked={withSettings} onChange={setWithSettings} />
+                </Setting>
+              )}
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" className="nx-btn nx-btn--primary" disabled={busy} data-testid="cloud-restore-apply" onClick={() => void applyRestore()}>{preview.download + preview.lyrics > 0 ? 'Choose a folder and restore…' : 'Restore'}</button>
+                <button type="button" className="nx-btn" disabled={busy} data-testid="cloud-restore-cancel" onClick={() => setPreview(undefined)}>Cancel</button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {(note ?? status?.error) !== undefined && <p className="nx-banner" role="status" data-testid="cloud-note" style={{ margin: 0 }}><span>{note ?? status?.error}</span></p>}
+    </section>
+  );
+}
+
 /** v0.28.0: back up / restore the library, and a plain-text problem report. Nothing here sends anything anywhere. */
 function BackupSection() {
   const { bridge } = useServices();
@@ -167,6 +324,7 @@ function BackupSection() {
   });
   return (
     <>
+      <CloudBackupCard />
       <FolderBackupCard />
       <section className="nx-card" aria-labelledby="set-backup" data-testid="backup-settings">
         <h2 className="nx-h2" id="set-backup">Back up your library</h2>
@@ -429,8 +587,7 @@ export function SettingsView() {
         <h2 className="nx-h2" id="set-audio">Audio</h2>
         <h3 className="nx-h3" style={{ margin: '4px 0 8px' }}>Equalizer</h3>
         <EqualizerPanel />
-        <h3 className="nx-h3" style={{ margin: '18px 0 8px' }}>8D audio</h3>
-        <SpatialPanel />
+        <p className="nx-faint" style={{ margin: '14px 0 4px' }}>8D audio now lives in SoundLab (button in the player bar, or press X).</p>
         <Setting title="Playback speed" hint="Pitch stays natural.">
           <Chips label="Playback speed" value={String(p.speed)} options={SPEEDS.map((s) => ({ id: String(s), label: s === 1 ? 'Normal' : `${s}×` }))} onChange={(value) => prefs.getState().setSpeed(Number(value))} />
         </Setting>

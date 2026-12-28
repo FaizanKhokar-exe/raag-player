@@ -1,6 +1,10 @@
-# Google Drive cloud backup — audit, architecture and setup (v0.31.0)
+# Google Drive cloud backup — audit, architecture and setup (v0.32.0)
 
-Status: **plan + tested pure core. The Google sign-in, the Drive client and the Settings screen are NOT built yet.** They need the OAuth client you create below, and cannot be verified against real Google from the build machine.
+Status (v0.32.0): **built** — sign-in (`main/cloud/google-auth.ts`), Drive client + engine (`infrastructure/src/cloud`), service/IPC (`cloud-service.ts`, `register-cloud-ipc.ts`) and the Settings card. Verified against a fake Drive and a real loopback server on Linux; **real Google is untested** until section 6 is done.
+
+**Build secret:** Google's token endpoint wants the Desktop client's secret. Set env `RAAG_GOOGLE_CLIENT_SECRET` when building (GitHub: repository secret of that name, passed to the build step). It is compiled in via electron-vite `define`; never commit it or the downloaded client JSON. Without it the Settings card says Drive backup is not in this build.
+
+**Privacy wording to publish:** Drive backup is optional and off until you press Connect; it talks only to Google; files go to your own Drive folder `RaagPlayer-Backup` (scope `drive.file`, plus `drive.appdata`), the app can see only files it created; the sign-in token is stored encrypted on your computer and Disconnect revokes it; the developer receives nothing. Update `website/privacy.html` to say exactly this. App in Testing: refresh tokens expire after 7 days (reconnect).
 
 ## 1. Audit of what exists (v0.30.0)
 - `library-backup.ts` / `auto-backup.ts`: one `.raagbackup` SQLite snapshot (playlists, favorites, history, custom names/tags) into a folder, newest 7 kept. Paths inside are **machine-specific** — fine for the same PC, not for a second PC.

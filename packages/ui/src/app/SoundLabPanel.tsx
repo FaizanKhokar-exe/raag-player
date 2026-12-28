@@ -4,6 +4,7 @@ import { CATEGORIES, LIMITS, ORIGINAL, PRESETS, presetById, type NumericKey, typ
 import { Artwork } from '../nowplaying/Artwork.js';
 import { usePlaybackStore } from '../playback/PlaybackStoreProvider.js';
 import { Icon } from '../theme/Icon.js';
+import { SpatialPanel } from './SpatialPanel.js';
 import { usePrefs, useServices } from './services.js';
 
 /**
@@ -52,7 +53,7 @@ export function SoundLabPanel() {
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<string | undefined>(undefined);
   const root = useRef<HTMLElement>(null);
-  const searchBox = useRef<HTMLInputElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   // The Now Playing stage makes room while the panel is open; the flag lives on <html> so the stylesheet can react to it.
   useEffect(() => {
@@ -71,7 +72,10 @@ export function SoundLabPanel() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, soundLab, ui]);
   useEffect(() => {
-    if (open) searchBox.current?.focus({ preventScroll: true });
+    if (open) {
+      scroller.current?.scrollTo({ top: 0 });
+      root.current?.focus({ preventScroll: true }); // not the search box: the X shortcut must still close the panel
+    }
   }, [open]);
 
   const current: { name: string; blurb: string } = useMemo(() => {
@@ -95,7 +99,7 @@ export function SoundLabPanel() {
   };
 
   return (
-    <aside ref={root} className="nx-soundlab" data-open={open ? 'true' : 'false'} inert={!open || undefined} aria-label="SoundLab" aria-hidden={!open} data-testid="soundlab-panel" role="dialog">
+    <aside ref={root} tabIndex={-1} className="nx-soundlab" data-open={open ? 'true' : 'false'} inert={!open || undefined} aria-label="SoundLab" aria-hidden={!open} data-testid="soundlab-panel" role="dialog">
       <header className="nx-soundlab-head">
         <span className="nx-soundlab-title"><Icon name="sparkles" size={18} /> SoundLab</span>
         <span className="nx-soundlab-state" data-on={active ? 'true' : 'false'} data-testid="soundlab-state">{active ? current.name : 'Original'}</span>
@@ -111,13 +115,13 @@ export function SoundLabPanel() {
       </div>
 
       <div className="nx-soundlab-bar">
-        <input ref={searchBox} type="search" className="nx-soundlab-search" placeholder="Search effects…" aria-label="Search effects" value={query} data-testid="soundlab-search" onChange={(event) => setQuery(event.target.value)} />
+        <input type="search" className="nx-soundlab-search" placeholder="Search effects…" aria-label="Search effects" value={query} data-testid="soundlab-search" onChange={(event) => setQuery(event.target.value)} />
         <button type="button" className="nx-pill" disabled={!active} data-testid="soundlab-reset" onClick={() => soundLab.getState().reset()}>Reset to Original</button>
       </div>
 
-      <div className="nx-soundlab-scroll">
+      <div className="nx-soundlab-scroll" ref={scroller}>
         {mine.length > 0 && (
-          <section aria-label="My presets">
+          <section aria-label="My presets" className="nx-soundlab-sec" style={{ ['--i' as string]: 0 }}>
             <h3>My presets</h3>
             <div className="nx-soundlab-grid">
               {mine.map((p) => (
@@ -139,8 +143,8 @@ export function SoundLabPanel() {
             </div>
           </section>
         )}
-        {grouped.map(({ category, items }) => (
-          <section key={category} aria-label={category}>
+        {grouped.map(({ category, items }, index) => (
+          <section key={category} aria-label={category} className="nx-soundlab-sec" style={{ ['--i' as string]: index + 1 }}>
             <h3>{category}</h3>
             <div className="nx-soundlab-grid">
               {items.map((p) => (
@@ -151,7 +155,12 @@ export function SoundLabPanel() {
         ))}
         {grouped.length === 0 && mine.length === 0 && <p className="nx-faint" data-testid="soundlab-none">No effect matches “{query}”.</p>}
 
-        <section aria-label="Custom effect">
+        <section aria-label="8D audio" className="nx-soundlab-sec" style={{ ['--i' as string]: 8 }} data-testid="soundlab-8d-section">
+          <h3>8D audio</h3>
+          <SpatialPanel />
+        </section>
+
+        <section aria-label="Custom effect" className="nx-soundlab-sec" style={{ ['--i' as string]: 9 }}>
           <button type="button" className="nx-soundlab-adv" aria-expanded={advanced} data-testid="soundlab-advanced" onClick={() => setAdvanced((v) => !v)}>
             <Icon name={advanced ? 'chevronUp' : 'chevronDown'} size={16} /> Advanced settings
           </button>
@@ -160,10 +169,6 @@ export function SoundLabPanel() {
               <label className="nx-soundlab-row nx-soundlab-check">
                 <span>Keep pitch when speed changes</span>
                 <button type="button" role="switch" aria-checked={params.keepPitch} aria-label="Keep pitch when speed changes" className="nx-switch" data-testid="soundlab-keeppitch" onClick={() => soundLab.getState().setParam('keepPitch', !params.keepPitch)} />
-              </label>
-              <label className="nx-soundlab-row nx-soundlab-check">
-                <span>8D circling</span>
-                <button type="button" role="switch" aria-checked={params.eightD} aria-label="8D circling" className="nx-switch" data-testid="soundlab-8d" onClick={() => soundLab.getState().setParam('eightD', !params.eightD)} />
               </label>
               {SLIDERS.map((s) => (
                 <label key={s.key} className="nx-soundlab-row">

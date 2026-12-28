@@ -22,7 +22,7 @@ describe('resolveShortcut', () => {
   });
   it('leaves Alt chords and unknown keys alone', () => {
     expect(k('ArrowLeft', { alt: true })).toBeUndefined();
-    expect(k('x')).toBeUndefined();
+    expect(k('j')).toBeUndefined();
     expect(k('s', { ctrl: true })).toBeUndefined();
   });
   it('documents every action it handles', () => {

@@ -1160,3 +1160,27 @@ input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnab
 :root[data-soundlab-open] .nx-np { right: min(380px, 94vw); }
 :root[data-soundlab-open] .nx-np .nx-soundlab-edge { right: 14px; }
 :root[data-reduce-motion='true'] .nx-soundlab-edge, :root[data-perf='low'] .nx-soundlab-edge { transition: none; }
+
+/* ---- SoundLab polish (v0.31.1): smoother slide, staggered reveal, smooth scrolling ---- */
+.nx-soundlab { transition: transform 420ms cubic-bezier(.22, 1, .36, 1), opacity 260ms ease, visibility 0s linear 420ms; opacity: 0; will-change: transform; contain: layout paint; backface-visibility: hidden; }
+.nx-soundlab[data-open='true'] { opacity: 1; transition: transform 420ms cubic-bezier(.22, 1, .36, 1), opacity 220ms ease, visibility 0s; }
+.nx-soundlab-scroll { scroll-behavior: smooth; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-padding-block: 12px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); padding-block: 6px 14px; }
+.nx-soundlab-scroll::-webkit-scrollbar { width: 8px; }
+.nx-soundlab-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 22%, transparent); border-radius: 8px; }
+.nx-soundlab-sec { content-visibility: auto; contain-intrinsic-size: auto 160px; }
+.nx-soundlab[data-open='true'] .nx-soundlab-head, .nx-soundlab[data-open='true'] .nx-soundlab-song, .nx-soundlab[data-open='true'] .nx-soundlab-bar { animation: nx-lab-in 420ms cubic-bezier(.22, 1, .36, 1) both; }
+.nx-soundlab[data-open='true'] .nx-soundlab-song { animation-delay: 50ms; }
+.nx-soundlab[data-open='true'] .nx-soundlab-bar { animation-delay: 90ms; }
+.nx-soundlab[data-open='true'] .nx-soundlab-sec { animation: nx-lab-in 460ms cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
+@keyframes nx-lab-in { from { opacity: 0; transform: translate3d(22px, 0, 0); } to { opacity: 1; transform: none; } }
+.nx-soundlab-card { will-change: transform; }
+.nx-soundlab-card[aria-pressed='true'] { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-primary) 40%, transparent); }
+.nx-soundlab-edge { transition: opacity 200ms, background 200ms, transform 320ms cubic-bezier(.22, 1, .36, 1); }
+.nx-soundlab-edge:hover { transform: translateY(-50%) scale(1.08); }
+.nx-soundlab-edge[aria-pressed='true'] svg { transform: rotate(72deg); }
+.nx-soundlab-edge svg { transition: transform 420ms cubic-bezier(.22, 1, .36, 1); }
+.nx-np { transition: right 420ms cubic-bezier(.22, 1, .36, 1); }
+:root[data-reduce-motion='true'] .nx-soundlab, :root[data-perf='low'] .nx-soundlab, :root[data-reduce-motion='true'] .nx-np, :root[data-perf='low'] .nx-np { transition: none; }
+:root[data-reduce-motion='true'] .nx-soundlab *, :root[data-perf='low'] .nx-soundlab * { animation: none !important; }
+:root[data-reduce-motion='true'] .nx-soundlab-scroll, :root[data-perf='low'] .nx-soundlab-scroll { scroll-behavior: auto; }
+.nx-soundlab:focus { outline: none; }

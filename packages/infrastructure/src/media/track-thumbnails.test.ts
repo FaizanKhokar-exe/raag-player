@@ -186,3 +186,53 @@ describe('createTrackThumbnails', () => {
     expect(small.calls.resize).toHaveLength(1);
   });
 });
+
+describe('disk cache (v0.31.1)', () => {
+  const memoryDisk = () => {
+    const files = new Map<string, Uint8Array>();
+    return { files, disk: { read: async (k: string) => files.get(k), write: async (k: string, b: Uint8Array) => void files.set(k, b) } };
+  };
+  const build = (disk: ReturnType<typeof memoryDisk>['disk'] | undefined, resized: { n: number }, artwork = found(bytes(1, 2, 3))) =>
+    createTrackThumbnails({
+      ...(disk !== undefined && { disk }),
+      sidecars: { getArtwork: async () => artwork },
+      resizer: { thumbnail: async (_b, spec) => { resized.n += 1; return Uint8Array.from([0xff, 0xd8, spec.size & 0xff]); } },
+    });
+
+  it('a restart (new instance, same disk) shows the cover without resizing again', async () => {
+    const { disk, files } = memoryDisk();
+    const first = { n: 0 };
+    const a = await build(disk, first).get('t1', 'sm');
+    expect(a.status).toBe('found');
+    await new Promise((r) => setTimeout(r, 5));
+    expect([...files.keys()]).toHaveLength(1);
+    expect([...files.keys()][0]).toMatch(/^[0-9a-f]{40}-sm$/);
+    const second = { n: 0 };
+    const b = await build(disk, second).get('t1', 'sm');
+    expect(b).toEqual(a);
+    expect(second.n).toBe(0);
+  });
+  it('a different picture is a different key (never a stale thumbnail); sizes are separate', async () => {
+    const { disk, files } = memoryDisk();
+    const n = { n: 0 };
+    await build(disk, n, found(bytes(1))).get('t', 'sm');
+    await build(disk, n, found(bytes(2))).get('t', 'sm');
+    await build(disk, n, found(bytes(2))).get('t', 'md');
+    await new Promise((r) => setTimeout(r, 5));
+    expect(files.size).toBe(3);
+    expect(n.n).toBe(3);
+  });
+  it('a failing or corrupt disk never breaks the picture', async () => {
+    const errors: unknown[] = [];
+    const n = { n: 0 };
+    const thumbs = createTrackThumbnails({
+      disk: { read: async () => { throw new Error('EIO'); }, write: async () => { throw new Error('ENOSPC'); } },
+      sidecars: { getArtwork: async () => found(bytes(9)) },
+      resizer: { thumbnail: async () => { n.n += 1; return Uint8Array.from([1, 2]); } },
+      onError: (e) => errors.push(e),
+    });
+    expect((await thumbs.get('t', 'sm')).status).toBe('found');
+    await new Promise((r) => setTimeout(r, 5));
+    expect(errors.length).toBeGreaterThanOrEqual(2);
+  });
+});

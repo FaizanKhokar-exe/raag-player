@@ -128,6 +128,10 @@ export interface PrefsActions {
   /** `key` undefined removes the override. */
   setShortcut(action: string, key: string | undefined): void;
   resetAll(): void;
+  /** v0.32.0 (cloud backup): the portable preferences as JSON (no volume boost, no lyrics-search consent: those stay per computer). */
+  exportPortable(): string;
+  /** Applies preferences from a backup after the same sanitising as a normal start; returns false for unusable text. */
+  importPortable(json: string): boolean;
 }
 
 export type PrefsState = Prefs & PrefsActions;
@@ -264,6 +268,43 @@ function load(storage: StorageLike | undefined): Prefs {
   }
 }
 
+function snapshotOf(s: Prefs): Prefs {
+  return {
+    sidebarCollapsed: s.sidebarCollapsed,
+    eqEnabled: s.eqEnabled,
+    volumeBoost: s.volumeBoost,
+    eqGains: s.eqGains,
+    eqCustom: s.eqCustom,
+    soundLabCustom: s.soundLabCustom,
+    spatial: s.spatial,
+    speed: s.speed,
+    visualizer: s.visualizer,
+    dockSpectrum: s.dockSpectrum,
+    performance: s.performance,
+    wallpaperEnabled: s.wallpaperEnabled,
+    wallpaperDim: s.wallpaperDim,
+    wallpaperBlur: s.wallpaperBlur,
+    lyricsDepthBlur: s.lyricsDepthBlur,
+    lyricsSearchConsent: s.lyricsSearchConsent,
+    lyricsAnimation: s.lyricsAnimation,
+    sungLines: s.sungLines,
+    lyricsAlign: s.lyricsAlign,
+    lyricsCase: s.lyricsCase,
+    lyricsFont: s.lyricsFont,
+    lyricsParticles: s.lyricsParticles,
+    lyricsParticleIntensity: s.lyricsParticleIntensity,
+    lyricsBeatStrength: s.lyricsBeatStrength,
+    lyricsParticleDensity: s.lyricsParticleDensity,
+    lyricsGlowStrength: s.lyricsGlowStrength,
+    beatOffsetMs: s.beatOffsetMs,
+    trackFadeSec: s.trackFadeSec,
+    sleepFade: s.sleepFade,
+    boostWarningOff: s.boostWarningOff,
+    autoUpdateCheck: s.autoUpdateCheck,
+    shortcutOverrides: s.shortcutOverrides,
+  };
+}
+
 export function createPrefsStore(storage: StorageLike | undefined = defaultStorage()): PrefsStoreApi {
   const store = createStore<PrefsState>((set, get) => ({
     ...load(storage),
@@ -322,44 +363,29 @@ export function createPrefsStore(storage: StorageLike | undefined = defaultStora
       set({ shortcutOverrides: sanitizeOverrides(next) });
     },
     resetAll: () => set({ ...DEFAULT_PREFS }),
+    exportPortable: () => {
+      const portable: { -readonly [K in keyof Prefs]?: Prefs[K] } = { ...snapshotOf(get()) };
+      delete portable.volumeBoost;
+      delete portable.lyricsSearchConsent;
+      return JSON.stringify(portable);
+    },
+    importPortable: (json) => {
+      try {
+        const parsed: unknown = JSON.parse(json);
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
+        const portable: { -readonly [K in keyof Prefs]?: Prefs[K] } = sanitize(parsed);
+        delete portable.volumeBoost;
+        delete portable.lyricsSearchConsent;
+        set(portable);
+        return true;
+      } catch {
+        return false;
+      }
+    },
   }));
   store.subscribe((s) => {
     try {
-      const value: Prefs = {
-        sidebarCollapsed: s.sidebarCollapsed,
-        eqEnabled: s.eqEnabled,
-        volumeBoost: s.volumeBoost,
-        eqGains: s.eqGains,
-        eqCustom: s.eqCustom,
-        soundLabCustom: s.soundLabCustom,
-        spatial: s.spatial,
-        speed: s.speed,
-        visualizer: s.visualizer,
-        dockSpectrum: s.dockSpectrum,
-        performance: s.performance,
-        wallpaperEnabled: s.wallpaperEnabled,
-        wallpaperDim: s.wallpaperDim,
-        wallpaperBlur: s.wallpaperBlur,
-        lyricsDepthBlur: s.lyricsDepthBlur,
-        lyricsSearchConsent: s.lyricsSearchConsent,
-        lyricsAnimation: s.lyricsAnimation,
-        sungLines: s.sungLines,
-        lyricsAlign: s.lyricsAlign,
-        lyricsCase: s.lyricsCase,
-        lyricsFont: s.lyricsFont,
-        lyricsParticles: s.lyricsParticles,
-        lyricsParticleIntensity: s.lyricsParticleIntensity,
-        lyricsBeatStrength: s.lyricsBeatStrength,
-        lyricsParticleDensity: s.lyricsParticleDensity,
-        lyricsGlowStrength: s.lyricsGlowStrength,
-        beatOffsetMs: s.beatOffsetMs,
-        trackFadeSec: s.trackFadeSec,
-        sleepFade: s.sleepFade,
-        boostWarningOff: s.boostWarningOff,
-        autoUpdateCheck: s.autoUpdateCheck,
-        shortcutOverrides: s.shortcutOverrides,
-      };
-      storage?.setItem(KEY, JSON.stringify(value));
+      storage?.setItem(KEY, JSON.stringify(snapshotOf(s)));
     } catch {
       /* blocked storage: the choice lasts for this session */
     }

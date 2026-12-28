@@ -28,6 +28,8 @@ const nativeOrEsmOnlyDeps = ['better-sqlite3', 'music-metadata'];
 
 export default defineConfig({
   main: {
+    // The Google Desktop client "secret" (not secret under PKCE, but never committed) is read from the build environment.
+    define: { __RAAG_GOOGLE_CLIENT_SECRET__: JSON.stringify(process.env.RAAG_GOOGLE_CLIENT_SECRET ?? '') },
     build: {
       externalizeDeps: { exclude: raagWorkspacePackages, include: nativeOrEsmOnlyDeps },
       outDir: 'out/main',
