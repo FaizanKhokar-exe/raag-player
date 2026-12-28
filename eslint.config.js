@@ -9,6 +9,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/node_modules/**',
+      'website/**', // the static GitHub Pages site (plain browser JavaScript, not part of the app)
       '**/dist/**',
       '**/dist-ts/**',
       '**/dist-installer/**',
