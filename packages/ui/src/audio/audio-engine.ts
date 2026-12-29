@@ -1,12 +1,12 @@
 import { EQ_BANDS, clampDb, preampFor } from './eq-presets.js';
 import { createSoundLabChain, type SoundLabChain } from './soundlab-chain.js';
 import { needsChain, ORIGINAL, type SoundLabParams } from './soundlab.js';
-import { ORBIT_RADIUS, SPATIAL_DEFAULT, roomImpulse, swingFor, type SpatialConfig } from './spatial.js';
+import { ORBIT_RADIUS, SPATIAL_DEFAULT, swingFor, type SpatialConfig } from './spatial.js';
 
 /**
  * The Web Audio graph behind the one `<audio>` element (Phase 11):
  *
- *   element -> 10 band EQ (biquads) -> pre-amp (auto headroom) -> [dry | 8D: HRTF panner circling on two oscillators + room] -> analyser -> speakers
+ *   element -> 10 band EQ (biquads) -> pre-amp (auto headroom) -> [dry | 8D: HRTF panner circling on two oscillators] -> analyser -> speakers
  *
  * The analyser feeds the spectrum and the beat detector. The engine is built LAZILY (an AudioContext may only start
  * after a user gesture) and DEFENSIVELY: if anything about the graph is unavailable, `connect()` reports `false` and
@@ -25,7 +25,7 @@ export interface AudioEngine {
   setFade(level: number): void;
   setEqEnabled(enabled: boolean): void;
   setGains(gains: readonly number[]): void;
-  /** 8D audio, live: on/off (a short crossfade), speed, width, room, direction. No-op until the graph exists; applied when it is built. */
+  /** 8D audio, live: on/off (a short crossfade), speed, width, direction. No-op until the graph exists; applied when it is built. */
   setSpatial(config: SpatialConfig): void;
   /** False when this browser lacks what 8D needs (the rest of the engine is unaffected). */
   readonly spatialAvailable: boolean;
@@ -154,7 +154,6 @@ const FLAT = EQ_BANDS.map(() => 0);
 interface SpatialGraph {
   readonly dry: GainLike;
   readonly wet: GainLike;
-  readonly roomGain: GainLike;
   readonly xGain: GainLike;
   readonly oscillator: OscillatorLike;
   readonly panner: PannerLike;
@@ -239,25 +238,13 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     wet.gain.value = 0;
     const dry = created.createGain();
     dry.gain.value = 1;
-    const convolver = created.createConvolver();
-    const [left, right] = roomImpulse(created.sampleRate);
-    const impulse = created.createBuffer(2, left.length, created.sampleRate);
-    impulse.getChannelData(0).set(left);
-    impulse.getChannelData(1).set(right);
-    convolver.buffer = impulse;
-    convolver.normalize = true;
-    const roomGain = created.createGain();
-    roomGain.gain.value = 0;
     from.connect(dry); // the dry path is always there
     dry.connect(to);
     panner.connect(wet);
     wet.connect(to);
-    panner.connect(convolver);
-    convolver.connect(roomGain);
-    roomGain.connect(to);
     sine.start();
     cosine.start();
-    return { dry, wet, roomGain, xGain, oscillator: sine, cosine, panner, entry: panner, linked: false };
+    return { dry, wet, xGain, oscillator: sine, cosine, panner, entry: panner, linked: false };
   }
 
   function applyBoost(): void {
@@ -330,7 +317,6 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     graph.oscillator.frequency.value = frequency;
     graph.cosine.frequency.value = frequency;
     ease(context, graph.xGain.gain, (spatial.direction === 'counter' ? -1 : 1) * ORBIT_RADIUS * swingFor(spatial.width));
-    ease(context, graph.roomGain.gain, spatial.enabled ? spatial.room * 0.55 : 0, 0.08);
     ease(context, graph.wet.gain, spatial.enabled ? SPATIAL_MAKEUP : 0, 0.06);
     applyBoost();
     ease(context, graph.dry.gain, spatial.enabled ? 0 : 1, 0.06);

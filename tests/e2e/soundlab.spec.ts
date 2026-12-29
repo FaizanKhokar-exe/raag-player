@@ -128,9 +128,11 @@ test('fullscreen lyrics: the side button opens SoundLab without moving the lyric
   await window.getByTestId('soundlab-preset-daycore').click();
   await expect.poll(async () => (await rate(window)).rate).toBe(0.75);
   const panelBox = await panel(window).boundingBox();
+  // Now Playing keeps its full size (v0.32.1) but its content makes room: no in-flow child reaches under the panel.
   const stageNow = await window.getByTestId('now-playing').boundingBox();
-  expect(stageNow!.x + stageNow!.width).toBeLessThanOrEqual(panelBox!.x + 1); // Now Playing made room: nothing is covered
-  expect(stageNow!.width).toBeLessThan(stageBefore!.width);
+  expect(stageNow!.width).toBeGreaterThanOrEqual(stageBefore!.width - 1);
+  const contentRight = await window.getByTestId('now-playing').evaluate((np) => Math.max(...[...np.children].filter((c) => getComputedStyle(c).position !== 'absolute' && getComputedStyle(c).position !== 'fixed').map((c) => c.getBoundingClientRect().right)));
+  expect(contentRight).toBeLessThanOrEqual(panelBox!.x + 1);
   const t1 = (await rate(window)).t;
   expect(t1).toBeGreaterThanOrEqual(t0); // the clock kept going; it was not restarted
   expect((await rate(window)).paused).toBe(false);
@@ -138,7 +140,7 @@ test('fullscreen lyrics: the side button opens SoundLab without moving the lyric
   await window.keyboard.press('Escape');
   await expect(panel(window)).toHaveAttribute('data-open', 'false');
   await expect(window.getByTestId('now-playing')).toBeVisible(); // the first Esc closed only the panel
-  await expect.poll(async () => (await window.getByTestId('now-playing').boundingBox())!.width).toBeCloseTo(stageBefore!.width, 0);
+  await expect.poll(async () => window.getByTestId('now-playing').evaluate((np) => getComputedStyle(np).paddingRight)).toBe('0px');
   await app.close();
 });
 
@@ -183,5 +185,35 @@ test('shortcut X opens and closes SoundLab (not while typing); the panel scrolls
   await expect(panel(window)).toHaveAttribute('data-open', 'true');
   await window.keyboard.press('x');
   await expect(panel(window)).toHaveAttribute('data-open', 'false');
+  await app.close();
+});
+
+test('sliding SoundLab never shows the page underneath: Now Playing keeps its full size and the panel is opaque while it moves', async () => {
+  const { app, window } = await openLibrary(box);
+  const names = await trackTitles(window);
+  await playTrack(window, names[0] as string);
+  await waitPlaying(window);
+  await nav(window, 'lyrics').click();
+  await window.getByTestId('np-mode-lyrics').click();
+  await expect(window.getByTestId('now-playing')).toBeVisible();
+  const viewport = window.viewportSize() ?? { width: 1280, height: 800 };
+  const frame = () => window.evaluate(() => {
+    const np = document.querySelector('[data-testid="now-playing"]') as HTMLElement;
+    const lab = document.querySelector('[data-testid="soundlab-panel"]') as HTMLElement;
+    return { npWidth: np.getBoundingClientRect().width, labOpacity: getComputedStyle(lab).opacity };
+  });
+  await window.keyboard.press('x');
+  for (let i = 0; i < 6; i += 1) { // sample the whole slide, in and then out
+    const f = await frame();
+    expect(f.npWidth).toBeGreaterThanOrEqual(viewport.width - 1);
+    expect(f.labOpacity).toBe('1');
+    await window.waitForTimeout(70);
+  }
+  await window.keyboard.press('x');
+  for (let i = 0; i < 6; i += 1) {
+    const f = await frame();
+    expect(f.npWidth).toBeGreaterThanOrEqual(viewport.width - 1);
+    await window.waitForTimeout(70);
+  }
   await app.close();
 });

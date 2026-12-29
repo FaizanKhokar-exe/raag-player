@@ -1277,3 +1277,11 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - **SoundLab:** shortcut X (customizable), 8D controls moved from Settings into SoundLab, smooth scrolling, longer eased slide-out with staggered sections.
 - **Perf:** persistent thumbnail cache on disk (`<userData>/thumbnails`, content-keyed, 200 MB budget, trimmed at start).
 - **Verified (Linux, fake Drive + real loopback server):** eslint, tsc -b, unit tests, e2e. **Not verified:** real Google/Drive, Windows, safeStorage on Windows, a real two-computer restore (see docs/CLOUD_BACKUP_PLAN.md section 6).
+
+
+## Phase 42 - v0.32.1 (8D simplified, SoundLab slide fix, adaptive icon colours, thumbnail warm-up)
+- **8D:** now only an on/off switch in the SoundLab panel. Removed: the Room/reverb control, presets, speed/width/direction sliders, the orbit picture, the EQ-popover 8D tab, the player-bar 8D button and the D shortcut. Speed/width/direction are the fixed "Classic 8D" values; old saved custom values are ignored. The Web Audio convolver of the 8D branch was removed (less CPU).
+- **SoundLab slide bug:** Now Playing used to shrink (`right:`) and the panel faded in, so for ~0.4 s the page underneath (the song list) showed beside/through the panel. Now Now Playing keeps its full size and only its content makes room (`padding-right`, same easing); the panel moves opaque (transform only). Regression test samples the slide.
+- **Icon colours:** `onAccentFor` picks the better-contrast ink (WCAG) for the accent in use, also in dynamic mode; Settings > Appearance > "Icons on accent colour": Auto / Light / Dark. Hard-coded white on accent fills (tile play, banner icon, SoundLab chips/edge, switch knob) now follows `--on-accent`. NOTE: with Auto the default azure accent gets dark play/pause icons.
+- **Cache:** `TrackThumbnails.warm()` + a background warm-up (20 s after start, 3 s after each scan) fills the disk thumbnail cache; `docs/CACHE_PLAN.md` lists what is cached and the next layers for discussion.
+- **Website:** `docs/WEBSITE_PRIVACY_UPDATE.md` has the exact privacy wording to publish (the live page still says Drive backup is "not available yet").

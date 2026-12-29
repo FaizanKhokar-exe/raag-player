@@ -165,7 +165,6 @@ function AppEffects() {
         case 'lyrics': if (s.nowPlayingOpen && s.nowPlayingLayout === 'lyrics') s.closeNowPlaying(); else s.openNowPlaying('lyrics'); return;
         case 'fullscreen': event.preventDefault(); toggleFullscreen(); return;
         case 'favorite': { const id = state.session?.current?.track.id; if (id !== undefined) void collections.getState().toggleFavorite(id); return; }
-        case 'spatial': { const on = !prefs.getState().spatial.enabled; prefs.getState().setSpatial({ enabled: on }); playback.setState({ notice: on ? '8D audio on' : '8D audio off' }); return; }
         case 'soundlab': { const lab = soundLab.getState(); lab.setOpen(!lab.open); return; }
         case 'equalizer': { const on = !prefs.getState().eqEnabled; prefs.getState().setEqEnabled(on); playback.setState({ notice: on ? 'Equalizer on' : 'Equalizer off' }); return; }
         case 'settings': event.preventDefault(); s.navigate({ name: 'settings' }); return;

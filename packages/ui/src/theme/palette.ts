@@ -161,9 +161,23 @@ export function relativeLuminance({ r, g, b }: Rgb): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
-/** Text on an accent-coloured button: white on every colour the app already used, dark ink on light ones such as champagne gold. */
-export function onAccentFor(primary: Rgb): string {
-  return relativeLuminance(primary) > 0.46 ? '#101014' : '#ffffff';
+export type OnAccentMode = 'auto' | 'light' | 'dark';
+export const ON_ACCENT_LIGHT = '#ffffff';
+export const ON_ACCENT_DARK = '#101014';
+
+/** WCAG contrast ratio of two relative luminances (1..21). */
+const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/**
+ * The colour of icons and text that sit ON an accent fill (play / pause, primary buttons, active chips ...): `auto` takes whichever
+ * of light or dark ink has the better WCAG contrast against the accent, so a pale accent gets dark icons and a deep one gets light
+ * icons everywhere, and it follows the cover colour in dynamic mode. `light` / `dark` force one for people who prefer it.
+ */
+export function onAccentFor(primary: Rgb, mode: OnAccentMode = 'auto'): string {
+  if (mode === 'light') return ON_ACCENT_LIGHT;
+  if (mode === 'dark') return ON_ACCENT_DARK;
+  const l = relativeLuminance(primary);
+  return contrast(l, 1) >= contrast(l, relativeLuminance({ r: 0x10, g: 0x10, b: 0x14 })) ? ON_ACCENT_LIGHT : ON_ACCENT_DARK;
 }
 
 

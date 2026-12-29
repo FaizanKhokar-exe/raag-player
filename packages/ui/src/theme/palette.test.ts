@@ -67,11 +67,13 @@ describe('extractAccents', () => {
 
 describe('text on accent buttons', () => {
   it('stays white on every accent the app already shipped, and goes dark only on light ones like champagne gold', () => {
-    for (const color of ['#5b8cff', '#8b5cf6', '#f43f78', '#f59e0b', '#10b981']) {
-      const rgb = hexToRgb(color);
-      expect(onAccentFor(rgb as Rgb)).toBe('#ffffff');
+    // auto = the better WCAG contrast: deep accents get light icons, pale/bright ones get dark icons
+    for (const color of ['#1e3a8a', '#4c1d95', '#7f1d1d', '#065f46']) expect(onAccentFor(hexToRgb(color) as Rgb)).toBe('#ffffff');
+    for (const color of ['#5b8cff', '#f59e0b', '#10b981', '#DDB27D', '#ffe066']) expect(onAccentFor(hexToRgb(color) as Rgb)).toBe('#101014');
+    for (const color of ['#5b8cff', '#1e3a8a']) {
+      expect(onAccentFor(hexToRgb(color) as Rgb, 'light')).toBe('#ffffff');
+      expect(onAccentFor(hexToRgb(color) as Rgb, 'dark')).toBe('#101014');
     }
-    expect(onAccentFor(hexToRgb('#DDB27D') as Rgb)).toBe('#101014');
     expect(relativeLuminance({ r: 255, g: 255, b: 255 })).toBeCloseTo(1);
     expect(relativeLuminance({ r: 0, g: 0, b: 0 })).toBe(0);
   });

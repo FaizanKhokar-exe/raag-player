@@ -38,7 +38,6 @@ export function Dock() {
   const speedButton = useRef<HTMLButtonElement | null>(null);
   const eqButton = useRef<HTMLButtonElement | null>(null);
   const eqOn = usePrefs((s) => s.eqEnabled);
-  const spatialOn = usePrefs((s) => s.spatial.enabled);
   const boost = usePrefs((s) => s.volumeBoost);
   const npOpen = useUi((s) => s.nowPlayingOpen);
   const sleepButton = useRef<HTMLButtonElement | null>(null);
@@ -132,9 +131,6 @@ export function Dock() {
         </button>
         <button ref={eqButton} type="button" className="nx-icon-btn" aria-label="Equalizer" data-active={eqOn} data-testid="player-eq" onClick={() => ui.getState().openPopover({ kind: 'eq', anchor: anchorOf(eqButton.current) })}>
           <Icon name="eq" size={19} />
-        </button>
-        <button type="button" className="nx-icon-btn" aria-label={spatialOn ? '8D audio: on' : '8D audio: off'} data-keys="D" data-active={spatialOn} data-testid="player-8d" onClick={() => prefs.getState().setSpatial({ enabled: !spatialOn })}>
-          <Icon name="headphones" size={19} />
         </button>
         <button type="button" className="nx-icon-btn" aria-label={labActive ? 'SoundLab: effect on' : 'SoundLab'} data-active={labActive} data-testid="player-soundlab" onClick={() => soundLab.getState().setOpen(!soundLab.getState().open)}>
           <Icon name="sparkles" size={19} />

@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { useNowPlayingStoreApi } from '../nowplaying/NowPlayingStoreProvider.js';
 import { MOOD_PROPERTY_NAMES, moodProperties, type MoodMode } from './mood.js';
-import { accentsFromDataUrl, DEFAULT_ACCENTS, onAccentFor, readableOnDark, tonalStops, type Accents, type Rgb } from './palette.js';
+import { accentsFromDataUrl, DEFAULT_ACCENTS, onAccentFor, readableOnDark, tonalStops, type Accents, type OnAccentMode, type Rgb } from './palette.js';
 import { fixedAccents, type ThemeState, type ThemeStoreApi } from './theme-store.js';
 
 const ThemeContext = createContext<ThemeStoreApi | undefined>(undefined);
@@ -32,6 +32,7 @@ const set = (name: string, c: Rgb) => {
   root.style.setProperty(`--accent-${name}-rgb`, `${c.r}, ${c.g}, ${c.b}`);
 };
 let activeMood: { mood: MoodMode; theme: 'dark' | 'light' } = { mood: 'tinted', theme: 'dark' };
+let activeOnAccent: OnAccentMode = 'auto';
 const apply = (a: Accents) => {
   set('primary', a.primary);
   set('secondary', a.secondary);
@@ -39,7 +40,7 @@ const apply = (a: Accents) => {
   const deep = mix(a.primary, { r: 8, g: 10, b: 20 }, 0.78);
   const root = document.documentElement;
   root.style.setProperty('--accent-deep-rgb', `${deep.r}, ${deep.g}, ${deep.b}`);
-  root.style.setProperty('--on-accent', onAccentFor(a.primary));
+  root.style.setProperty('--on-accent', onAccentFor(a.primary, activeOnAccent));
   // Tonal ramp for fills (buttons, bars, play) and a text-safe accent for icons/labels on dark surfaces.
   const tones = tonalStops(a.primary);
   set('tint', tones.tint);
@@ -99,6 +100,7 @@ export function ThemeController() {
       const root = document.documentElement;
       root.dataset['theme'] = theme.mode;
       activeMood = { mood: theme.mood, theme: theme.mode };
+      activeOnAccent = theme.onAccent;
       root.dataset['reduceMotion'] = theme.reduceMotion ? 'true' : 'false';
       root.style.setProperty('--lyric-size', `${theme.lyricsSize}px`);
       const fixed = fixedAccents(theme);

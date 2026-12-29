@@ -984,21 +984,6 @@ input, textarea, [contenteditable='true'], [data-selectable] { user-select: text
 .nx-eq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nx-eq-save { display: flex; gap: 6px; align-items: center; }
 .nx-eq-tip { font-size: 12px; margin-left: auto; }
-.nx-spatial-sliders { display: flex; flex-direction: column; gap: 10px; }
-.nx-spatial-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.nx-spatial-row > span { display: flex; justify-content: space-between; color: var(--text-muted); }
-.nx-spatial-row input { width: 100%; accent-color: var(--accent-primary); }
-.nx-orbit { position: relative; height: 132px; display: grid; place-items: center; }
-.nx-orbit > * { grid-area: 1 / 1; }
-.nx-orbit-ring { width: 220px; height: 112px; border-radius: 50%; border: 1px dashed var(--border-strong, var(--border)); transform: scaleX(var(--orbit-width, 1)); transition: transform 320ms var(--ease-out); }
-.nx-orbit-head { width: 26px; height: 26px; border-radius: 50%; background: var(--surface-strong); border: 2px solid var(--text-muted); }
-.nx-orbit-dot, .nx-orbit-trail { width: 16px; height: 16px; border-radius: 50%; will-change: transform; }
-.nx-orbit-dot { background: var(--gradient-brand, var(--accent-primary)); box-shadow: 0 0 16px var(--accent-primary); opacity: 0.35; }
-.nx-orbit-trail { background: var(--accent-primary); filter: blur(9px); opacity: 0.28; transform: scale(2); }
-.nx-orbit[data-on='false'] .nx-orbit-dot { filter: grayscale(1); box-shadow: none; }
-.nx-orbit[data-on='false'] .nx-orbit-trail { opacity: 0; }
-.nx-orbit-l, .nx-orbit-r, .nx-orbit-f { font-size: 11px; color: var(--text-faint, var(--text-muted)); }
-.nx-orbit-l { justify-self: start; } .nx-orbit-r { justify-self: end; } .nx-orbit-f { align-self: start; }
 @media (max-width: 520px) { .nx-eq-tip { display: none; } }
 
 /* v0.27.0: lighter lyrics (only the sung line and its neighbours get their own layer), and gentler motion across the app. All CSS, all off under reduce-motion / low performance. */
@@ -1079,7 +1064,7 @@ input, textarea, [contenteditable='true'], [data-selectable] { user-select: text
 
 /* Page banners (Albums, Artists, Genres, Playlists, Settings share the Songs look) */
 .nx-banner-id { display: flex; align-items: center; gap: 16px; min-width: 0; }
-.nx-banner-icon { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff; background: var(--gradient-brand, var(--accent-primary)); box-shadow: 0 8px 22px rgba(var(--accent-primary-rgb), 0.38); animation: nx-pill-pop 420ms cubic-bezier(.34, 1.56, .64, 1) backwards; }
+.nx-banner-icon { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: var(--on-accent); background: var(--gradient-brand, var(--accent-primary)); box-shadow: 0 8px 22px rgba(var(--accent-primary-rgb), 0.38); animation: nx-pill-pop 420ms cubic-bezier(.34, 1.56, .64, 1) backwards; }
 .nx-banner-head .nx-songs-actions .nx-btn--primary { height: 44px; padding: 0 22px; border-radius: 999px; }
 @media (max-width: 560px) { .nx-banner-icon { width: 40px; height: 40px; border-radius: 12px; } }
 :root[data-reduce-motion='true'] .nx-banner-icon, :root[data-perf='low'] .nx-banner-icon { animation: none; }
@@ -1130,7 +1115,7 @@ input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnab
 .nx-soundlab-head { display: flex; align-items: center; gap: 10px; }
 .nx-soundlab-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .nx-soundlab-state { margin-left: auto; font-size: 12px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--surface); color: var(--text-muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nx-soundlab-state[data-on='true'] { background: var(--accent-primary); color: #fff; }
+.nx-soundlab-state[data-on='true'] { background: var(--accent-primary); color: var(--on-accent); }
 .nx-soundlab-song { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .nx-soundlab-art { width: 48px; height: 48px; border-radius: var(--r-sm); overflow: hidden; flex: none; }
 .nx-soundlab-song-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
@@ -1142,7 +1127,7 @@ input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnab
 .nx-soundlab-card { min-height: 40px; padding: 6px 12px; text-align: left; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; transition: background 140ms, border-color 140ms, transform 140ms; }
 .nx-soundlab-card:hover { background: var(--surface-strong); }
 .nx-soundlab-card:active { transform: scale(.97); }
-.nx-soundlab-card[aria-pressed='true'] { background: var(--accent-primary); color: #fff; border-color: transparent; }
+.nx-soundlab-card[aria-pressed='true'] { background: var(--accent-primary); color: var(--on-accent); border-color: transparent; }
 .nx-soundlab-mine { display: flex; align-items: center; gap: 2px; grid-column: 1 / -1; }
 .nx-soundlab-mine .nx-soundlab-card { flex: 1; }
 .nx-soundlab-adv { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--text); font-weight: 600; padding: 4px 0; }
@@ -1155,15 +1140,17 @@ input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnab
 /* the round button on the right edge of Now Playing / fullscreen lyrics */
 .nx-soundlab-edge { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); z-index: 6; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 55%, transparent); color: var(--text); display: grid; place-items: center; opacity: .6; transition: opacity 160ms, background 160ms, right 260ms var(--ease-out); }
 .nx-soundlab-edge:hover, .nx-soundlab-edge:focus-visible, .nx-soundlab-edge[aria-pressed='true'] { opacity: 1; }
-.nx-soundlab-edge[data-active='true'] { background: var(--accent-primary); color: #fff; opacity: .95; }
+.nx-soundlab-edge[data-active='true'] { background: var(--accent-primary); color: var(--on-accent); opacity: .95; }
 /* make room instead of covering: while the panel is open the Now Playing screen is narrower */
-:root[data-soundlab-open] .nx-np { right: min(380px, 94vw); }
-:root[data-soundlab-open] .nx-np .nx-soundlab-edge { right: 14px; }
+/* v0.32.1: Now Playing keeps its full size (and its full-bleed picture) while SoundLab is open; only its content makes room, with padding.
+   Before, the whole screen shrank and, for a moment, the page underneath (the song list) showed through next to the panel. */
+:root[data-soundlab-open] .nx-np { padding-right: min(380px, 94vw); }
+:root[data-soundlab-open] .nx-np .nx-soundlab-edge { right: calc(14px + min(380px, 94vw)); }
 :root[data-reduce-motion='true'] .nx-soundlab-edge, :root[data-perf='low'] .nx-soundlab-edge { transition: none; }
 
 /* ---- SoundLab polish (v0.31.1): smoother slide, staggered reveal, smooth scrolling ---- */
-.nx-soundlab { transition: transform 420ms cubic-bezier(.22, 1, .36, 1), opacity 260ms ease, visibility 0s linear 420ms; opacity: 0; will-change: transform; contain: layout paint; backface-visibility: hidden; }
-.nx-soundlab[data-open='true'] { opacity: 1; transition: transform 420ms cubic-bezier(.22, 1, .36, 1), opacity 220ms ease, visibility 0s; }
+.nx-soundlab { transition: transform 420ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 420ms; will-change: transform; contain: layout paint; backface-visibility: hidden; }
+.nx-soundlab[data-open='true'] { transition: transform 420ms cubic-bezier(.22, 1, .36, 1), visibility 0s; }
 .nx-soundlab-scroll { scroll-behavior: smooth; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-padding-block: 12px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); padding-block: 6px 14px; }
 .nx-soundlab-scroll::-webkit-scrollbar { width: 8px; }
 .nx-soundlab-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 22%, transparent); border-radius: 8px; }
@@ -1175,12 +1162,15 @@ input[type='range'].nx-range.nx-volume[data-boost='true']::-webkit-slider-runnab
 @keyframes nx-lab-in { from { opacity: 0; transform: translate3d(22px, 0, 0); } to { opacity: 1; transform: none; } }
 .nx-soundlab-card { will-change: transform; }
 .nx-soundlab-card[aria-pressed='true'] { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-primary) 40%, transparent); }
-.nx-soundlab-edge { transition: opacity 200ms, background 200ms, transform 320ms cubic-bezier(.22, 1, .36, 1); }
+.nx-soundlab-edge { transition: opacity 200ms, background 200ms, transform 320ms cubic-bezier(.22, 1, .36, 1), right 420ms cubic-bezier(.22, 1, .36, 1); }
 .nx-soundlab-edge:hover { transform: translateY(-50%) scale(1.08); }
 .nx-soundlab-edge[aria-pressed='true'] svg { transform: rotate(72deg); }
 .nx-soundlab-edge svg { transition: transform 420ms cubic-bezier(.22, 1, .36, 1); }
-.nx-np { transition: right 420ms cubic-bezier(.22, 1, .36, 1); }
+.nx-np { transition: padding-right 420ms cubic-bezier(.22, 1, .36, 1); }
 :root[data-reduce-motion='true'] .nx-soundlab, :root[data-perf='low'] .nx-soundlab, :root[data-reduce-motion='true'] .nx-np, :root[data-perf='low'] .nx-np { transition: none; }
 :root[data-reduce-motion='true'] .nx-soundlab *, :root[data-perf='low'] .nx-soundlab * { animation: none !important; }
 :root[data-reduce-motion='true'] .nx-soundlab-scroll, :root[data-perf='low'] .nx-soundlab-scroll { scroll-behavior: auto; }
 .nx-soundlab:focus { outline: none; }
+
+/* v0.32.1: the switch knob follows the accent contrast too (a white knob vanishes on a pale accent). */
+.nx-switch[aria-checked='true']::after { background: var(--on-accent); }

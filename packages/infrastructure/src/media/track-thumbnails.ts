@@ -62,6 +62,11 @@ export type ThumbnailResult = { readonly status: 'found'; readonly dataUrl: stri
 
 export interface TrackThumbnails {
   get(trackId: string, size: ThumbnailSize): Promise<ThumbnailResult>;
+  /**
+   * v0.32.1: builds the thumbnail into the DISK cache only (never the memory list, so a background warm-up cannot push out what is on
+   * screen). `cached`: it was already on disk; `built`: made now; `none`: no usable cover. Never throws.
+   */
+  warm(trackId: string, size: ThumbnailSize): Promise<'cached' | 'built' | 'none'>;
   /** Forget what is known about which tracks have covers (the library changed). Finished thumbnails stay: they are keyed by content. */
   invalidate(): void;
 }
@@ -233,6 +238,26 @@ export function createTrackThumbnails(dependencies: TrackThumbnailsDependencies)
     invalidate() {
       generation += 1;
       sources.clear();
+    },
+    async warm(trackId, size) {
+      const disk = dependencies.disk;
+      if (disk === undefined) return 'none';
+      try {
+        return await slot(async () => {
+          const artwork = await sidecars.getArtwork(trackId);
+          if (artwork.status !== 'found') return 'none' as const;
+          const name = `${createHash('sha1').update(artwork.bytes).digest('hex')}-${size}`;
+          const existing = await disk.read(name).catch(() => undefined);
+          if (existing !== undefined && existing.byteLength > 0) return 'cached' as const;
+          const jpeg = await resizer.thumbnail(artwork.bytes, THUMBNAIL_SPECS[size]);
+          if (jpeg === undefined || jpeg.byteLength === 0) return 'none' as const;
+          await disk.write(name, jpeg);
+          return 'built' as const;
+        });
+      } catch (error) {
+        reportError(error);
+        return 'none';
+      }
     },
   };
 }

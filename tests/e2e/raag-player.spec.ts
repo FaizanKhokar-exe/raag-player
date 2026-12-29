@@ -210,6 +210,26 @@ test('wallpaper: limits are shown and a too-small picture is refused in plain wo
   await app.close();
 });
 
+test('icons on accent fills adapt: dark ink on a pale accent, light ink on a deep one, or forced light / dark in Settings', async () => {
+  const { app, window } = await openApp();
+  const ink = (): Promise<string> => window.evaluate(() => document.documentElement.style.getPropertyValue('--on-accent'));
+  await window.getByTestId('nav-settings').click();
+  await window.getByTestId('settings-tab-appearance').click();
+  await window.getByRole('button', { name: 'Champagne' }).click();
+  await expect.poll(ink).toBe('#101014'); // pale accent -> dark icons
+  await window.getByRole('button', { name: 'Violet' }).click();
+  await expect.poll(ink).toBe('#ffffff'); // deep accent -> light icons
+  await window.getByRole('group', { name: 'Icons on accent colour' }).getByRole('button', { name: 'Dark' }).click();
+  await expect.poll(ink).toBe('#101014');
+  await window.getByRole('group', { name: 'Icons on accent colour' }).getByRole('button', { name: 'Light' }).click();
+  await window.getByRole('button', { name: 'Champagne' }).click();
+  await expect.poll(ink).toBe('#ffffff');
+  await expect.poll(() => window.getByTestId('player-play').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 255, 255)'); // the colour eases, so wait for it
+  await window.getByRole('group', { name: 'Icons on accent colour' }).getByRole('button', { name: 'Auto (best contrast)' }).click();
+  await expect.poll(ink).toBe('#101014');
+  await app.close();
+});
+
 test('dynamic theming: the accent follows the real cover art of the playing song', async () => {
   const { app, window } = await openApp();
   const accent = (): Promise<string> => window.evaluate(() => document.documentElement.style.getPropertyValue('--accent-primary-rgb'));
@@ -860,7 +880,7 @@ test('equalizer opens from the player bar, and a song name can be corrected and 
   await app.close();
 });
 
-test('equalizer draws a live curve, keeps your own presets; 8D audio switches and persists', async () => {
+test('equalizer draws a live curve, keeps your own presets; 8D lives only in SoundLab', async () => {
   const { app, window } = await openApp();
   await window.getByTestId('player-eq').click();
   await expect(window.getByTestId('eq-curve')).toBeVisible();
@@ -878,12 +898,7 @@ test('equalizer draws a live curve, keeps your own presets; 8D audio switches an
   await window.getByRole('button', { name: 'Delete preset My night mix' }).click();
   await expect(window.getByTestId('eqpop-mine')).toHaveCount(0);
 
-  await window.getByTestId('eqpop-tab-8d').click();
-  await expect(window.getByTestId('spatialpop-panel')).toBeVisible();
-  await window.getByTestId('spatialpop-switch').click();
-  await expect(window.getByTestId('spatialpop-switch')).toHaveAttribute('aria-checked', 'true');
-  await window.getByRole('button', { name: 'Swirl' }).click();
-  await expect(window.getByTestId('spatialpop-speed')).toHaveValue('6');
+  await expect(window.getByTestId('eqpop-tab-8d')).toHaveCount(0); // 8D left the equalizer popover (v0.32.1)
   await window.keyboard.press('Escape');
   await window.getByTestId('nav-settings').click();
   await window.getByTestId('settings-tab-playback').click();
@@ -891,7 +906,7 @@ test('equalizer draws a live curve, keeps your own presets; 8D audio switches an
   expect(await window.evaluate(() => [...document.querySelectorAll('[data-testid="spatial-switch"]')].filter((el) => el.closest('[data-testid="soundlab-panel"]') === null).length)).toBe(0);
   await window.keyboard.press('x'); // the SoundLab shortcut
   await expect(window.getByTestId('soundlab-panel')).toHaveAttribute('data-open', 'true');
-  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'true');
+  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'false');
   await app.close();
 });
 
@@ -974,26 +989,21 @@ test('lyrics: a song that starts over (repeat) goes back to the top at once; lyr
   await app.close();
 });
 
-test('8D: a player-bar button and the D key switch it, the orbit dot moves with the real audio, and the volume booster warns and shows a badge', async () => {
+test('8D lives only in SoundLab (no player-bar button, no D key); the volume booster warns and shows a badge', async () => {
   const { app, window } = await openApp();
   await playRow(window, 'Alpha');
   await waitPlaying(window);
-  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'false');
-  await window.getByTestId('player-8d').click();
-  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'true');
-  await window.keyboard.press('d');
-  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'false');
-  await window.keyboard.press('d');
-  await expect(window.getByTestId('player-8d')).toHaveAttribute('data-active', 'true');
-  await window.keyboard.press('e');
-  await expect(window.getByTestId('player-eq')).toHaveAttribute('data-active', 'true');
-
-  // The orbit picture reads the engine: the dot has moved after a moment.
-  await window.getByTestId('nav-settings').click();
-  await window.getByTestId('settings-tab-playback').click();
-  const place = async (): Promise<string> => window.locator('.nx-orbit-dot').evaluate((el) => (el as HTMLElement).style.transform);
-  const first = await place();
-  await expect.poll(place, { timeout: 8_000 }).not.toBe(first);
+  await expect(window.getByTestId('player-8d')).toHaveCount(0);
+  await window.keyboard.press('d'); // no longer a shortcut
+  await window.keyboard.press('x');
+  await expect(window.getByTestId('soundlab-panel')).toHaveAttribute('data-open', 'true');
+  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'false');
+  await window.getByTestId('spatial-switch').click();
+  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'true');
+  await expect(window.getByTestId('spatial-speed')).toHaveCount(0); // a plain on/off: no manual settings
+  await window.getByTestId('spatial-switch').click();
+  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'false');
+  await window.keyboard.press('x');
 
   // Volume booster lives on the volume slider: 0-100 normal, above 100 asks once, then goes up to 200 with a badge in the bar.
   const slider = window.getByTestId('player-volume');
@@ -1021,7 +1031,7 @@ test('fullscreen: F toggles it, Esc closes Now Playing but never leaves fullscre
   const { app, window } = await openApp();
   await rowFor(window, 'Alpha').locator('.nx-row-title').click();
   await waitPlaying(window);
-  const spots = async (): Promise<number[]> => Promise.all(['player-shuffle', 'player-play', 'player-lyrics', 'player-eq', 'player-8d', 'player-mute', 'player-volume'].map(async (id) => Math.round((await window.getByTestId(id).boundingBox())?.x ?? -1)));
+  const spots = async (): Promise<number[]> => Promise.all(['player-shuffle', 'player-play', 'player-lyrics', 'player-eq', 'player-mute', 'player-volume'].map(async (id) => Math.round((await window.getByTestId(id).boundingBox())?.x ?? -1)));
   const before = await spots();
   await rowFor(window, 'Bravo').locator('.nx-row-title').click();
   await expect(window.getByTestId('player-title')).toContainText('Bravo');

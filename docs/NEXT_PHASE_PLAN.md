@@ -33,6 +33,9 @@
 - Honest expectation: a small free desktop app usually earns little; the value is the portfolio / brand / reach.
 
 
+## After v0.32.1
+0. Discuss docs/CACHE_PLAN.md (section 5 questions) and pick the next cache layers; update the website privacy page (docs/WEBSITE_PRIVACY_UPDATE.md).
+
 ## After v0.32.0
 1. Run the real two-computer Drive test (docs/CLOUD_BACKUP_PLAN.md section 6) and fix what real Google shows; then decide Testing vs In production (7-day token expiry in Testing).
 2. Website: real screenshots, download link, bundled fonts, review privacy/terms (privacy must mention the optional Drive backup).

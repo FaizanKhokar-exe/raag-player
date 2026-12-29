@@ -657,11 +657,28 @@ function startApplication(): void {
   // track list changes (a scan, the watcher, a removed folder), the queue is
   // re-checked so it can never keep pointing at a track that is gone.
   const playback = playbackApplication;
+  // v0.32.1: after start-up and after every scan, the small covers are made ahead of time (one at a time, with pauses, only into the
+  // disk cache), so the first scroll through a big library is already instant. A newer run supersedes an older one.
+  let warmRun = 0;
+  const warmSource = libraryApplication;
+  const warmThumbnails = (): void => {
+    const run = (warmRun += 1);
+    void (async () => {
+      const ids = warmSource.listTracks().map((t) => t.id as string);
+      for (const id of ids) {
+        if (run !== warmRun) return;
+        await trackThumbnails.warm(id, 'sm');
+        await new Promise((resolve) => setTimeout(resolve, 12));
+      }
+    })().catch((error: unknown) => logError('[raag] thumbnail warm-up failed:', error));
+  };
+  setTimeout(warmThumbnails, 20_000).unref();
   libraryApplication.subscribe((event) => {
     if (event.type === 'library-changed') {
       playback.reconcileLibrary();
       trackThumbnails.invalidate();
     }
+    if (event.type === 'scan-finished') setTimeout(warmThumbnails, 3000).unref();
   });
 
   // Phase 7: the shell creates the one main window, the tray and the media keys. Every shell command

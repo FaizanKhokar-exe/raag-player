@@ -134,14 +134,14 @@ describe('saved equaliser presets and 8D settings', () => {
     const first = createPrefsStore(storage);
     first.getState().setEqBand(2, 4);
     first.getState().saveEqPreset('Night');
-    first.getState().setSpatial({ enabled: true, secondsPerTurn: 9, direction: 'counter' });
+    first.getState().setSpatial({ enabled: true, secondsPerTurn: 9, direction: 'counter' }); // an old caller: only `enabled` is kept now
     const second = createPrefsStore(storage);
     expect(second.getState().eqCustom[0]?.name).toBe('Night');
-    expect(second.getState().spatial).toMatchObject({ enabled: true, secondsPerTurn: 9, direction: 'counter' });
+    expect(second.getState().spatial).toMatchObject({ enabled: true, secondsPerTurn: 12, direction: 'clockwise' });
     storage.setItem('raag.prefs.v1', JSON.stringify({ eqCustom: [{ id: 'x y', name: 'bad', gains: [1] }, 5], spatial: { secondsPerTurn: 'fast', width: 9 } }));
     const third = createPrefsStore(storage);
     expect(third.getState().eqCustom).toEqual([]);
-    expect(third.getState().spatial.width).toBe(1);
+    expect(third.getState().spatial.width).toBe(0.75);
     expect(third.getState().spatial.secondsPerTurn).toBe(12);
   });
   it('portable export leaves out the boost and the lyrics-search consent; import is sanitised and never turns them on', () => {

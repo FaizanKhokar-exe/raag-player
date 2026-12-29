@@ -235,4 +235,16 @@ describe('disk cache (v0.31.1)', () => {
     await new Promise((r) => setTimeout(r, 5));
     expect(errors.length).toBeGreaterThanOrEqual(2);
   });
+  it('warm() fills the disk cache only, skips what is already there, and never throws', async () => {
+    const { disk, files } = memoryDisk();
+    const n = { n: 0 };
+    const thumbs = build(disk, n);
+    expect(await thumbs.warm('t1', 'sm')).toBe('built');
+    expect(files.size).toBe(1);
+    expect(await thumbs.warm('t2', 'sm')).toBe('cached'); // same picture -> same key
+    expect(n.n).toBe(1);
+    expect(await build(undefined, n).warm('t1', 'sm')).toBe('none'); // no disk: nothing to warm
+    const broken = createTrackThumbnails({ disk, sidecars: { getArtwork: async () => { throw new Error('gone'); } }, resizer: { thumbnail: async () => undefined } });
+    expect(await broken.warm('x', 'sm')).toBe('none');
+  });
 });
