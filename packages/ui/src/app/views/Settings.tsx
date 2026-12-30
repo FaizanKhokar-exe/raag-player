@@ -13,6 +13,7 @@ import { Icon, type IconName } from '../../theme/Icon.js';
 import { LYRICS_SIZE_RANGE, SWATCHES } from '../../theme/theme-store.js';
 import type { MoodMode } from '../../theme/mood.js';
 import type { OnAccentMode } from '../../theme/palette.js';
+import type { IconStyle } from '../../theme/theme-store.js';
 import { useCollections } from '../../collections/CollectionsStoreProvider.js';
 import { useActions, addFolderAndScan } from '../actions.js';
 import { PageBanner } from '../parts.js';
@@ -505,6 +506,7 @@ export function SettingsView() {
   const lyricsSize = useStore(theme, (s) => s.lyricsSize);
   const mood = useStore(theme, (s) => s.mood);
   const onAccent = useStore(theme, (s) => s.onAccent);
+  const iconStyle = useStore(theme, (s) => s.iconStyle);
   const p = usePrefs((s) => s);
   const wallpaper = useStore(wallpaperStore, (s) => s.wallpaper);
   const wallpaperBusy = useStore(wallpaperStore, (s) => s.busy);
@@ -527,6 +529,9 @@ export function SettingsView() {
         <Setting title="Mood theme" hint="How far the cover's colour reaches into the app. Off: only the accent. Tinted: quiet tint on backgrounds and panels. Immersive: deep colour everywhere. Text stays readable on every cover.">
           <Chips<MoodMode> label="Mood theme" value={mood} options={[{ id: 'off', label: 'Off' }, { id: 'tinted', label: 'Tinted' }, { id: 'immersive', label: 'Immersive' }]} onChange={(value) => theme.getState().setMood(value)} />
           <Chips<OnAccentMode> label="Icons on accent colour" value={onAccent} options={[{ id: 'auto', label: 'Auto (best contrast)' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} onChange={(value) => theme.getState().setOnAccent(value)} />
+        </Setting>
+        <Setting title="Icon style" hint="Classic: the flat icons you have now. Material: rounded tonal buttons tinted with the accent colour, with the icon colour chosen for contrast.">
+          <Chips<IconStyle> label="Icon style" value={iconStyle} options={[{ id: 'classic', label: 'Classic' }, { id: 'material', label: 'Material' }]} onChange={(value) => theme.getState().setIconStyle(value)} />
         </Setting>
         <Setting title="Accent colour" hint="Dynamic follows the cover art of the song that is playing.">
           <div className="nx-swatches" role="group" aria-label="Accent colour">
@@ -590,7 +595,7 @@ export function SettingsView() {
         <h2 className="nx-h2" id="set-audio">Audio</h2>
         <h3 className="nx-h3" style={{ margin: '4px 0 8px' }}>Equalizer</h3>
         <EqualizerPanel />
-        <p className="nx-faint" style={{ margin: '14px 0 4px' }}>8D audio lives only in SoundLab (button in the player bar, or press X).</p>
+        <p className="nx-faint" style={{ margin: '14px 0 4px' }}>8D sound is a preset inside SoundLab (Spatial group; button in the player bar, or press X).</p>
         <Setting title="Playback speed" hint="Pitch stays natural.">
           <Chips label="Playback speed" value={String(p.speed)} options={SPEEDS.map((s) => ({ id: String(s), label: s === 1 ? 'Normal' : `${s}×` }))} onChange={(value) => prefs.getState().setSpeed(Number(value))} />
         </Setting>

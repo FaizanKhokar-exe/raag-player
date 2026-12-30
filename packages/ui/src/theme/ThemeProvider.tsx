@@ -101,6 +101,7 @@ export function ThemeController() {
       root.dataset['theme'] = theme.mode;
       activeMood = { mood: theme.mood, theme: theme.mode };
       activeOnAccent = theme.onAccent;
+      root.dataset['iconStyle'] = theme.iconStyle;
       root.dataset['reduceMotion'] = theme.reduceMotion ? 'true' : 'false';
       root.style.setProperty('--lyric-size', `${theme.lyricsSize}px`);
       const fixed = fixedAccents(theme);

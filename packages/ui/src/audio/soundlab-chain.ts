@@ -75,10 +75,16 @@ function softCurve(amount: number): Float32Array<ArrayBuffer> {
   const points = 1024;
   const curve = new Float32Array(points);
   const k = 1 + amount * 28;
-  const makeup = 1 / Math.tanh(k * 0.6);
+  // Loudness match (v0.32.2): the old make-up gain made a strongly distorted song about 7 dB louder than the original (and made the
+  // on-screen visuals jump). Now the curve is scaled so a typical music level comes out as loud as it went in; only the harmonics change.
+  const reference = 0.3;
+  let squares = 0;
+  const steps = 720;
+  for (let i = 0; i < steps; i += 1) squares += Math.tanh(k * 0.6 * reference * Math.sin((2 * Math.PI * i) / steps)) ** 2;
+  const makeup = Math.min(1, reference / Math.SQRT2 / Math.sqrt(squares / steps));
   for (let i = 0; i < points; i += 1) {
     const x = (i / (points - 1)) * 2 - 1;
-    curve[i] = amount < 0.001 ? x : Math.tanh(k * x * 0.6) * makeup * 0.9;
+    curve[i] = amount < 0.001 ? x : Math.tanh(k * x * 0.6) * makeup;
   }
   return curve;
 }

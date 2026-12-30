@@ -33,6 +33,9 @@
 - Honest expectation: a small free desktop app usually earns little; the value is the portfolio / brand / reach.
 
 
+## After v0.32.2
+Done: volume HUD limits, 8D switch removal, Icon style option, Retro Radio fix. Still open: apply `docs/WEBSITE_PRIVACY_UPDATE.md` to the website, cache plan questions, code signing.
+
 ## After v0.32.1
 0. Discuss docs/CACHE_PLAN.md (section 5 questions) and pick the next cache layers; update the website privacy page (docs/WEBSITE_PRIVACY_UPDATE.md).
 

@@ -4,7 +4,6 @@ import { CATEGORIES, LIMITS, ORIGINAL, PRESETS, presetById, type NumericKey, typ
 import { Artwork } from '../nowplaying/Artwork.js';
 import { usePlaybackStore } from '../playback/PlaybackStoreProvider.js';
 import { Icon } from '../theme/Icon.js';
-import { SpatialPanel } from './SpatialPanel.js';
 import { usePrefs, useServices } from './services.js';
 
 /**
@@ -155,10 +154,6 @@ export function SoundLabPanel() {
         ))}
         {grouped.length === 0 && mine.length === 0 && <p className="nx-faint" data-testid="soundlab-none">No effect matches “{query}”.</p>}
 
-        <section aria-label="8D audio" className="nx-soundlab-sec" style={{ ['--i' as string]: 8 }} data-testid="soundlab-8d-section">
-          <h3>8D audio</h3>
-          <SpatialPanel />
-        </section>
 
         <section aria-label="Custom effect" className="nx-soundlab-sec" style={{ ['--i' as string]: 9 }}>
           <button type="button" className="nx-soundlab-adv" aria-expanded={advanced} data-testid="soundlab-advanced" onClick={() => setAdvanced((v) => !v)}>

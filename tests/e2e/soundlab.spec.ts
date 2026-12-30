@@ -167,15 +167,16 @@ test('works in light and dark themes and at small window sizes (panel stays insi
   await app.close();
 });
 
-test('shortcut X opens and closes SoundLab (not while typing); the panel scrolls smoothly and holds the 8D controls', async () => {
+test('shortcut X opens and closes SoundLab (not while typing); the panel scrolls smoothly and has no 8D switch of its own', async () => {
   const { app, window } = await openLibrary(box);
   await window.keyboard.press('x');
   await expect(panel(window)).toHaveAttribute('data-open', 'true');
   await window.getByTestId('soundlab-search').type('x'); // typing "x" in the search box must not close the panel
   await expect(panel(window)).toHaveAttribute('data-open', 'true');
   await window.getByTestId('soundlab-search').fill('');
-  await window.getByTestId('soundlab-8d-section').scrollIntoViewIfNeeded();
-  await expect(window.getByTestId('spatial-switch')).toBeVisible();
+  await expect(window.getByTestId('spatial-switch')).toHaveCount(0);
+  await window.getByTestId('soundlab-panel').locator('.nx-soundlab-scroll').evaluate((el) => { el.scrollTop = 400; });
+  await expect.poll(() => window.getByTestId('soundlab-panel').locator('.nx-soundlab-scroll').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   const scroll = await window.getByTestId('soundlab-panel').locator('.nx-soundlab-scroll').evaluate((el) => ({ behavior: getComputedStyle(el).scrollBehavior, overscroll: getComputedStyle(el).overscrollBehaviorY, top: el.scrollTop }));
   expect(scroll.behavior).toBe('smooth');
   expect(scroll.overscroll).toBe('contain');

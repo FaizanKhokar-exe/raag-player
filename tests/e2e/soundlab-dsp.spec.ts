@@ -237,3 +237,20 @@ test('stages come and go with no leaked sources, and a long random sequence of c
   expect(report.afterOff).toBe(0);
   expect(report.afterDispose).toBe(0);
 });
+
+test('distorted presets (Retro Radio ...) are not louder than the original song (they were ~7 dB louder before v0.32.2)', async () => {
+  const result = await page.evaluate(async () => {
+    const w = window as any;
+    const [orig] = await w.render({}, 3, 'music', 0.5);
+    const base = w.rms(orig, 44100, 132000);
+    const out: Record<string, number> = {};
+    for (const p of w.SoundLab.PRESETS.filter((x: any) => x.params.distortion > 0)) {
+      const [l] = await w.render(p.params, 3, 'music', 0.5);
+      out[p.id] = w.rms(l, 44100, 132000) / base;
+    }
+    return out;
+  });
+  expect(Object.keys(result).length).toBeGreaterThan(0);
+  for (const [id, ratio] of Object.entries(result)) expect(ratio, id).toBeLessThan(1.25);
+});
+

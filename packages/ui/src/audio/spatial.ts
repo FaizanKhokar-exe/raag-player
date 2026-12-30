@@ -25,12 +25,11 @@ export const SPATIAL_DEFAULT: SpatialConfig = { enabled: false, secondsPerTurn: 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
 /**
- * Any stored/typed value -> a valid config (never throws). Since v0.32.1 8D is a plain on/off: the speed, width and direction are
- * the "Classic 8D" values (the manual controls were removed), so an older saved custom value is ignored.
+ * Any stored/typed value -> a valid config (never throws). Since v0.32.2 the player has no 8D switch of its own (8D is only reachable
+ * through the SoundLab presets), so the saved "on" of older versions is ignored: it could no longer be switched off.
  */
-export function sanitizeSpatial(raw: unknown): SpatialConfig {
-  const p = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  return { ...SPATIAL_DEFAULT, enabled: p['enabled'] === true };
+export function sanitizeSpatial(_raw: unknown): SpatialConfig {
+  return { ...SPATIAL_DEFAULT, enabled: false };
 }
 
 /** The distance the sound circles at (metres in the panner's space). Everything sits on or inside this radius, so the level never rises above the original. */

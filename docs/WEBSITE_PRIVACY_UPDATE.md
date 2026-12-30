@@ -2,7 +2,7 @@
 
 The live privacy page (checked 28 Dec) still says Drive backup is "not available yet / planned" and is dated for 0.31.0. Please update `website/privacy.html`:
 
-1. **Version / date:** "This policy covers version 0.32.1" and a new effective date.
+1. **Version / date:** "This policy covers version 0.32.2" and a new effective date.
 2. **Replace the Google Drive paragraph** with this wording (adapt the HTML tags to the page's style):
 
 > **Google Drive backup (optional).** RAAG Player can back up your library to your own Google Drive. It is off until you press "Connect Google Drive" in Settings. You sign in on Google's own page in your browser; RAAG Player never sees your password. The app asks for two permissions: `drive.file` (access only to files and folders the app itself creates) and `drive.appdata` (a private app-data area). It cannot see your other Drive files. Your songs, lyrics files, playlists, favorites and preferences are uploaded to a folder called "RaagPlayer-Backup" in your Drive; they go from your computer straight to Google and are never sent to the developer or any other server. The sign-in token is stored on your computer, encrypted with the operating system's secure storage (Electron safeStorage), and is never shown to the app's window. "Disconnect" revokes the token and deletes it. Restoring only adds files and playlists; it never deletes or overwrites files on your computer. You can remove the backup at any time by deleting the folder in Google Drive, or revoke access at https://myaccount.google.com/permissions. While the app is in Google's "Testing" mode, the sign-in expires after 7 days and you must connect again.

@@ -115,3 +115,27 @@ test('volume HUD shows for increases and decreases, for every control, with the 
   expect(await slider.inputValue()).toBe('6');
   await app.close();
 });
+
+test('volume HUD keeps saying 200% at the top of the booster, and 0% (never 100%) at the bottom', async () => {
+  const { app, window } = await openLibrary(box);
+  await playTrack(window, 'Alpha');
+  await waitPlaying(window);
+  const live = window.locator('.nx-hud-live');
+  const hud = window.locator('.nx-hud');
+  await neutralFocus(window);
+  for (let i = 0; i < 4; i += 1) await window.keyboard.press('ArrowUp'); // already at 100: the first one asks
+  await window.getByTestId('dialog').getByRole('button', { name: /go up to 200/i }).click();
+  for (let i = 0; i < 19; i += 1) await window.keyboard.press('ArrowUp');
+  await expect(live).toHaveText('Volume 200%');
+  await expect(hud).toHaveAttribute('data-show', 'false', { timeout: 5000 });
+  await window.keyboard.press('ArrowUp'); // nothing can change, but the display still answers
+  await expect(hud).toHaveAttribute('data-show', 'true');
+  await expect(live).toHaveText('Volume 200%');
+  await expect.poll(async () => { await window.keyboard.press('ArrowDown'); return live.textContent(); }, { timeout: 20000, intervals: [30] }).toBe('Volume 0%'); // 200 -> 0, one key at a time
+  await expect(hud).toHaveAttribute('data-show', 'false', { timeout: 5000 });
+  await window.keyboard.press('ArrowDown'); // below zero: still 0, not 100
+  await expect(hud).toHaveAttribute('data-show', 'true');
+  await expect(live).toHaveText('Volume 0%');
+  expect(await window.evaluate(() => (document.getElementById('raag-audio') as HTMLAudioElement).volume)).toBe(0);
+  await app.close();
+});

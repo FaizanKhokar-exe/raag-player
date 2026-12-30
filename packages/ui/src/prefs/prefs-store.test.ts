@@ -137,7 +137,7 @@ describe('saved equaliser presets and 8D settings', () => {
     first.getState().setSpatial({ enabled: true, secondsPerTurn: 9, direction: 'counter' }); // an old caller: only `enabled` is kept now
     const second = createPrefsStore(storage);
     expect(second.getState().eqCustom[0]?.name).toBe('Night');
-    expect(second.getState().spatial).toMatchObject({ enabled: true, secondsPerTurn: 12, direction: 'clockwise' });
+    expect(second.getState().spatial).toMatchObject({ enabled: false, secondsPerTurn: 12, direction: 'clockwise' }); // no 8D switch of its own any more
     storage.setItem('raag.prefs.v1', JSON.stringify({ eqCustom: [{ id: 'x y', name: 'bad', gains: [1] }, 5], spatial: { secondsPerTurn: 'fast', width: 9 } }));
     const third = createPrefsStore(storage);
     expect(third.getState().eqCustom).toEqual([]);

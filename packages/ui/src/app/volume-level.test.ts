@@ -6,14 +6,15 @@ function setup(volume = 1) {
   resetBoostAllowance();
   const prefs = createPrefsStore(undefined);
   const engine = { volume, muted: false };
+  const noteVolumeLimit = vi.fn();
   const setVolume = vi.fn((v: number) => { engine.volume = v; });
   const modals: Array<{ onConfirm: (remember: boolean) => void; rememberLabel?: string }> = [];
   const services = {
     prefs,
-    playback: { getState: () => ({ setVolume, engine }) },
+    playback: { getState: () => ({ setVolume, noteVolumeLimit, engine }) },
     ui: { getState: () => ({ openModal: (m: { onConfirm: (remember: boolean) => void; rememberLabel?: string }) => { modals.push(m); } }) },
   };
-  return { services, prefs, modals, setVolume };
+  return { services, prefs, modals, setVolume, noteVolumeLimit };
 }
 
 describe('volume level (VLC style)', () => {
@@ -57,12 +58,13 @@ describe('volume level (VLC style)', () => {
 
 describe('volume at the top', () => {
   it('pressing up at 200% stays at 200% and does not touch the element volume again', () => {
-    const { services, prefs, setVolume } = setup(1);
+    const { services, prefs, setVolume, noteVolumeLimit } = setup(1);
     prefs.getState().setBoostWarningOff(true);
     requestLevel(services, 200, true);
     setVolume.mockClear();
     requestLevel(services, 205, true);
     expect(prefs.getState().volumeBoost).toBe(2);
     expect(setVolume).not.toHaveBeenCalled();
+    expect(noteVolumeLimit).toHaveBeenCalledTimes(1); // the display is told, so it keeps saying 200
   });
 });

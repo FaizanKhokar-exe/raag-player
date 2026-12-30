@@ -371,7 +371,14 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         const entry = created.createGain(); // the SoundLab stage sits between the EQ / 8D and the analyser; untouched it is a plain wire
         const exit = created.createGain();
         entry.connect(exit);
-        exit.connect(analysis);
+        // v0.32.2: the analyser (the spectrum and the beat detector behind the on-screen visuals) listens to the signal BEFORE the SoundLab
+        // stage: a crackly, distorted or very loud effect (Retro Radio) made the visuals flash. It is a side branch with no sound of its own.
+        entry.connect(analysis);
+        const silent = created.createGain();
+        silent.gain.value = 0;
+        analysis.connect(silent);
+        silent.connect(created.destination);
+        exit.connect(fade);
         try {
           spatialGraph = buildSpatial(created, gain, entry, spatial);
         } catch (error) {
@@ -383,7 +390,6 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
           }
         }
         if (spatialGraph === undefined) gain.connect(entry);
-        analysis.connect(fade);
         // Booster: fade -> boost gain -> limiter -> speakers. At 1x the limiter does nothing (ratio 1), so the normal sound is untouched.
         boostGain = undefined;
         limiter = undefined;

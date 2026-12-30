@@ -902,11 +902,9 @@ test('equalizer draws a live curve, keeps your own presets; 8D lives only in Sou
   await window.keyboard.press('Escape');
   await window.getByTestId('nav-settings').click();
   await window.getByTestId('settings-tab-playback').click();
-  // 8D left Settings (v0.32.0): the only 8D switch left on the page is the one inside the (closed) SoundLab panel
-  expect(await window.evaluate(() => [...document.querySelectorAll('[data-testid="spatial-switch"]')].filter((el) => el.closest('[data-testid="soundlab-panel"]') === null).length)).toBe(0);
+  await expect(window.getByTestId('spatial-switch')).toHaveCount(0); // no 8D switch anywhere (v0.32.2)
   await window.keyboard.press('x'); // the SoundLab shortcut
   await expect(window.getByTestId('soundlab-panel')).toHaveAttribute('data-open', 'true');
-  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'false');
   await app.close();
 });
 
@@ -989,21 +987,13 @@ test('lyrics: a song that starts over (repeat) goes back to the top at once; lyr
   await app.close();
 });
 
-test('8D lives only in SoundLab (no player-bar button, no D key); the volume booster warns and shows a badge', async () => {
+test('there is no 8D button, key or switch (8D is a SoundLab preset only); the volume booster warns and shows a badge', async () => {
   const { app, window } = await openApp();
   await playRow(window, 'Alpha');
   await waitPlaying(window);
   await expect(window.getByTestId('player-8d')).toHaveCount(0);
   await window.keyboard.press('d'); // no longer a shortcut
-  await window.keyboard.press('x');
-  await expect(window.getByTestId('soundlab-panel')).toHaveAttribute('data-open', 'true');
-  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'false');
-  await window.getByTestId('spatial-switch').click();
-  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'true');
-  await expect(window.getByTestId('spatial-speed')).toHaveCount(0); // a plain on/off: no manual settings
-  await window.getByTestId('spatial-switch').click();
-  await expect(window.getByTestId('spatial-switch')).toHaveAttribute('aria-checked', 'false');
-  await window.keyboard.press('x');
+  await expect(window.getByTestId('spatial-switch')).toHaveCount(0);
 
   // Volume booster lives on the volume slider: 0-100 normal, above 100 asks once, then goes up to 200 with a badge in the bar.
   const slider = window.getByTestId('player-volume');

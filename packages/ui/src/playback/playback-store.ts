@@ -150,6 +150,8 @@ export interface PlaybackActions {
   livePositionMs(): number;
   /** 0..1. Raising the volume above 0 also un-mutes. */
   setVolume(volume: number): void;
+  /** Tells the on-screen display that a volume key was pressed at the top of the booster (200 %), where nothing changes. */
+  noteVolumeLimit(): void;
   /** Asks main for the session again (e.g. after a song's name was corrected) without touching what is playing. */
   refreshSession(): Promise<void>;
   toggleMute(): void;
@@ -696,6 +698,10 @@ export function createPlaybackStore(bridge: RaagBridge, audio: AudioLike, option
         if ((value === 0 || value === 1) && audio.volume === value && !(value > 0 && audio.muted)) set((s) => ({ volumeLimitHits: s.volumeLimitHits + 1 }));
         audio.volume = value;
         if (value > 0 && audio.muted) audio.muted = false;
+      },
+
+      noteVolumeLimit() {
+        set((s) => ({ volumeLimitHits: s.volumeLimitHits + 1 }));
       },
 
       toggleMute() {

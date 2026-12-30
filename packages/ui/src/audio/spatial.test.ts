@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ORBIT_RADIUS, SPATIAL_DEFAULT, orbitPosition, sanitizeSpatial, swingFor } from './spatial.js';
 
 describe('8D settings', () => {
-  it('is a plain on/off: everything else is fixed, whatever was stored', () => {
+  it('the player has no 8D switch any more: whatever was stored, it is off and fixed', () => {
     expect(sanitizeSpatial(undefined)).toEqual(SPATIAL_DEFAULT);
-    expect(sanitizeSpatial({ enabled: true })).toEqual({ ...SPATIAL_DEFAULT, enabled: true });
-    expect(sanitizeSpatial({ enabled: true, secondsPerTurn: 1, width: 5, room: 0.9, direction: 'counter' })).toEqual({ ...SPATIAL_DEFAULT, enabled: true });
-    expect(sanitizeSpatial({ enabled: 'yes' }).enabled).toBe(false);
+    expect(sanitizeSpatial({ enabled: true })).toEqual(SPATIAL_DEFAULT);
+    expect(sanitizeSpatial({ enabled: true, secondsPerTurn: 1, width: 5, room: 0.9, direction: 'counter' })).toEqual(SPATIAL_DEFAULT);
   });
 });
 

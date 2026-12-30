@@ -33,6 +33,9 @@ export interface ThemeState {
   readonly mood: MoodMode;
   /** Icon / text colour on accent fills: best contrast automatically, or always light / always dark. */
   readonly onAccent: OnAccentMode;
+  /** Look of the round icon buttons: the current flat look, or tonal Material-style containers tinted by the accent. */
+  readonly iconStyle: IconStyle;
+  setIconStyle(style: IconStyle): void;
   setOnAccent(mode: OnAccentMode): void;
   setMood(mood: MoodMode): void;
   setMode(mode: ThemeMode): void;
@@ -41,14 +44,15 @@ export interface ThemeState {
   setReduceMotion(value: boolean): void;
   setLyricsSize(size: number): void;
 }
+export type IconStyle = 'classic' | 'material';
 export type ThemeStoreApi = StoreApi<ThemeState>;
 
 const KEY = 'raag.theme.v1';
 /** The key before v0.25.0 (RAAG was Nova): read once when the new key is empty. */
 const LEGACY_KEY = 'nova.theme.v1';
 export const LYRICS_SIZE_RANGE = { min: 22, max: 52 } as const;
-type Persisted = Pick<ThemeState, 'mode' | 'accent' | 'customColor' | 'reduceMotion' | 'lyricsSize' | 'mood' | 'onAccent'>;
-const DEFAULTS: Persisted = { mode: 'dark', accent: 'dynamic', customColor: '#5b8cff', reduceMotion: false, lyricsSize: 34, mood: 'tinted', onAccent: 'auto' };
+type Persisted = Pick<ThemeState, 'mode' | 'accent' | 'customColor' | 'reduceMotion' | 'lyricsSize' | 'mood' | 'onAccent' | 'iconStyle'>;
+const DEFAULTS: Persisted = { mode: 'dark', accent: 'dynamic', customColor: '#5b8cff', reduceMotion: false, lyricsSize: 34, mood: 'tinted', onAccent: 'auto', iconStyle: 'classic' };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -72,6 +76,7 @@ function load(storage: StorageLike | undefined): Persisted {
       customColor: typeof parsed.customColor === 'string' && hexToRgb(parsed.customColor) !== undefined ? parsed.customColor : DEFAULTS.customColor,
       reduceMotion: parsed.reduceMotion === true,
       mood: typeof parsed.mood === 'string' && (MOOD_MODES as readonly string[]).includes(parsed.mood) ? parsed.mood : DEFAULTS.mood,
+      iconStyle: parsed.iconStyle === 'material' ? 'material' : 'classic',
       onAccent: parsed.onAccent === 'light' || parsed.onAccent === 'dark' ? parsed.onAccent : 'auto',
       lyricsSize: typeof parsed.lyricsSize === 'number' ? Math.min(LYRICS_SIZE_RANGE.max, Math.max(LYRICS_SIZE_RANGE.min, Math.round(parsed.lyricsSize))) : DEFAULTS.lyricsSize,
     };
@@ -86,6 +91,7 @@ export function createThemeStore(storage: StorageLike | undefined = defaultStora
     ...load(storage),
     setMode: (mode) => set({ mode }),
     setMood: (mood) => set({ mood }),
+    setIconStyle: (iconStyle) => set({ iconStyle: iconStyle === 'material' ? 'material' : 'classic' }),
     setOnAccent: (onAccent) => set({ onAccent: onAccent === 'light' || onAccent === 'dark' ? onAccent : 'auto' }),
     setAccent: (accent) => set({ accent }),
     setCustomColor: (hex) => {
@@ -96,7 +102,7 @@ export function createThemeStore(storage: StorageLike | undefined = defaultStora
   }));
   store.subscribe((s) => {
     try {
-      const value: Persisted = { mode: s.mode, accent: s.accent, customColor: s.customColor, reduceMotion: s.reduceMotion, lyricsSize: s.lyricsSize, mood: s.mood, onAccent: s.onAccent };
+      const value: Persisted = { mode: s.mode, accent: s.accent, customColor: s.customColor, reduceMotion: s.reduceMotion, lyricsSize: s.lyricsSize, mood: s.mood, onAccent: s.onAccent, iconStyle: s.iconStyle };
       storage?.setItem(KEY, JSON.stringify(value));
     } catch {
       /* private window / blocked storage: the choice just lasts for this session */

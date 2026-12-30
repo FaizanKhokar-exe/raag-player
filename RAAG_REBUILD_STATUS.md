@@ -1285,3 +1285,10 @@ Entry points: the sparkle button in the player bar (only when the playing song h
 - **Icon colours:** `onAccentFor` picks the better-contrast ink (WCAG) for the accent in use, also in dynamic mode; Settings > Appearance > "Icons on accent colour": Auto / Light / Dark. Hard-coded white on accent fills (tile play, banner icon, SoundLab chips/edge, switch knob) now follows `--on-accent`. NOTE: with Auto the default azure accent gets dark play/pause icons.
 - **Cache:** `TrackThumbnails.warm()` + a background warm-up (20 s after start, 3 s after each scan) fills the disk thumbnail cache; `docs/CACHE_PLAN.md` lists what is cached and the next layers for discussion.
 - **Website:** `docs/WEBSITE_PRIVACY_UPDATE.md` has the exact privacy wording to publish (the live page still says Drive backup is "not available yet").
+
+## Phase 43 - v0.32.2 (volume HUD limits, 8D switch removed, Icon style, Retro Radio fix)
+- **Volume HUD:** `Hud` no longer uses the boost floor (1) as a level (it showed 100 at zero); pressing up at 200% calls `playback.noteVolumeLimit()` so the HUD still shows 200.
+- **8D:** the SoundLab 8D section and `SpatialPanel` are removed; the player's own spatial pref is forced off; presets 8D / 8D + Reverb stay.
+- **Icon style:** theme-store `iconStyle` ('classic' default | 'material'), Settings chips, `data-icon-style` on the root, CSS tonal containers.
+- **Retro Radio:** `softCurve` make-up is loudness-matched (was about +7.5 dB, now about -1.9 dB); analyser is tapped before the SoundLab stage; new DSP test.
+- **Website:** GitHub could not be attached from here (account not linked); `docs/WEBSITE_PRIVACY_UPDATE.md` still has the wording to apply.
